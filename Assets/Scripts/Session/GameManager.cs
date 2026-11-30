@@ -192,7 +192,9 @@ public class GameManager : MonoBehaviour
         }
 
         AimCrosshair.Build(harvestUI != null ? harvestUI.GetComponent<Canvas>() : null, harvestManager, activeConfig);
-        SelectionBreak.Create(activeConfig, world, treeGenerator, playerController, cameraController, harvestManager, sunController, harvestUI, dataLogger, sessionTimerUI);     // none unless the session has breaks
+        SelectionBreak selection = SelectionBreak.Create(activeConfig, world, treeGenerator, playerController, cameraController, harvestManager, sunController, harvestUI, dataLogger, sessionTimerUI);     // none unless the session has breaks
+        PointerLockGuard.PauseOnRelease = activeConfig.AllowPause;
+        AwayCatchUp.Create(activeConfig, sunController, dataLogger, selection);          // none when the session allows the pause
 
         TutorialHints.Create(activeConfig, dataLogger, sunController, sessionTimerUI);     // none unless the session has a hints file
 

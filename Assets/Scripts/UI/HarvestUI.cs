@@ -52,7 +52,7 @@ public class HarvestUI : MonoBehaviour
         HarvestManager.OnHintChanged -= HandleHintChanged;
     }
 
-    private const float SealedPopupScale = 1.6f;      // the "+???" after a selection set, larger than a harvest popup
+    private const float SealedPopupScale = 1.6f;      // the sealed "? / 100" (dense) or "+???" after a selection set, larger than a harvest popup
 
     private HintPill _hint;
 
@@ -216,7 +216,7 @@ public class HarvestUI : MonoBehaviour
         TextMeshProUGUI tmp = instance.GetComponentInChildren<TextMeshProUGUI>();
         if (tmp != null)
         {
-            tmp.text = "+???";
+            tmp.text = sessionConfig != null && sessionConfig.SelectionDesign == "dense" ? $"? / {sessionConfig.SelectionTopKPoints:0}" : "+???";
             tmp.fontStyle = FontStyles.Bold;
             tmp.font = UiStyle.DisplayFont;
             tmp.color = color;

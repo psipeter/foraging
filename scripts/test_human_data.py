@@ -46,7 +46,7 @@ class FakeServer:
     """What `database.py` passes to `download` as its query function, for for the queries the download makes; counts the data queries."""
 
     def __init__(self):
-        self.runs, self.tables, self.calls = [], {name: [] for name, _, _ in hd.TABLES}, []
+        self.runs, self.tables, self.calls, self.payees = [], {name: [] for name, _, _ in hd.TABLES}, [], []
 
     def add(self, run, session_rows, events, sets=()):
         self.runs.append(run)
@@ -61,6 +61,8 @@ class FakeServer:
     def __call__(self, sql):
         if "from public.runs" in sql:
             return list(self.runs)
+        if "from public.participants" in sql:
+            return list(self.payees)
         self.calls.append(sql)
         name = next(n for n, select, _ in hd.TABLES if sql.startswith(select))
         page = [r for r in self.tables[name] if r["run_id"] in sql]
@@ -84,7 +86,11 @@ def server(monkeypatch):
 
 
 def test_download_writes_the_tidy_tables_and_the_raw_layout(server, tmp_path):
+    server.payees = [{"participant_id": "pp-1", "participant": "p7788", "code_confirmed_at": "2026-12-01T10:00:00Z", "cashed_out_at": None, "study_id": "S", "session_id": "X"}]
     assert hd.download(server, tmp_path, log=lambda *_: None) == (3, 0)
+    con = hd.sqlite3.connect(tmp_path / hd.DB_NAME)
+    assert con.execute("select participant, code_confirmed_at, cashed_out_at, session_id from payees").fetchall() == [("p7788", "2026-12-01T10:00:00+00:00", None, "X")]
+    con.close()
     h = hd.load(tmp_path)
     assert set(h.participants["participant"]) == {"Peter_test", "p7788", "someone"}
     a = h.participants.set_index("run_id").loc[RUN_A]

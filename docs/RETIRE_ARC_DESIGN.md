@@ -73,6 +73,21 @@ still `selectionDesign: ladder`, `pair_mean_value`, tilt 0, `selectionPaid: one`
 wait, `RemoveSet`), `_rerunFrom` and `open_break_sets_done` handling, `indexInBreak` (about 30 lines). `replay.py` /
 `visibility.py` keep working (a break is still a window).
 
+## SM-5: the wall stage (added 2026-11-30)
+
+The PI and the PI's PI decided on 2026-11-30 to replace the wall stage with a separate minigame (the world fades out, a flat green
+plane with the 5x5 grid is seen from a fixed 55 degree camera, picks are clicks, the world fades back). The wall code is kept until the
+new stage is validated; it will probably be deleted then. What it would involve:
+
+- `SelectionDisc.cs` (the tilted disc, slope coordinates, `HeightAt`, flattened normals, UVs, cos(tilt) dome) and the overlay stage camera
+  in `SelectionBreak` (`EnsureStageCamera`, `TearDownStage`, `GrayTerrain`, the grey fades of the world's bushes).
+- Bush orientation to the stage normal: `SelectionBreak.RunSet`, `Tree.cs` (`transform.up` crown), `HarvestManager.Aimed` (the ellipsoid
+  along the bush's own up axis) with `replay._aimed`, `Bushes.up`, `bush_up`, `visibility.py`'s oriented canopy sampling; the `up_x/up_y/up_z`
+  keys of the `rank_set` payload (old logs keep them: keep the reading side if any wall logs are to be replayed).
+- `SessionConfig`: `selectionStageTilt`, `selectionStageDrop`, `selectionStageMargin`, `selectionStageWorldGray`, `selectionGridDistance`,
+  `selectionAimTolerance`, `selectionCrosshairRadius` (the harvest-based picking); `design/FOR.py` `DENSE_SELECTION_FIELDS`.
+- Tests: the wall-height and tipped-bush aim tests in `test_visibility.py` and `test_replay.py`.
+
 ## Docs to update when done
 
 `docs/SCIENCE.md` ("Selection breaks", lines about the arc, leavings and pair points; the rename artifacts), `docs/CODEMAP.md` (the

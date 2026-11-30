@@ -50,7 +50,7 @@ class Client:
                 detail = {}
             raise ServerError(e.code, detail.get("error", "http"), detail.get("message", "")) from None
 
-    def login(self, prolific_pid=None, consent=None, consent_version=None):
+    def login(self, prolific_pid=None, consent=None, consent_version=None, study_id=None, session_id=None):
         """Log a participant in (a returning Prolific ID gets a fresh participant token) and return the menu: {"participant_id", "token",
         "experiments": [...]}, or {"needs_consent": True} when `consent_version` (or `consent`'s) is not on file for that ID and no `consent`
         {version, signature, at} was given. Without a version no consent is asked. The result's `token` is kept as the participant token."""
@@ -61,6 +61,9 @@ class Client:
             body["consent"] = consent
         if consent_version is not None:
             body["consent_version"] = consent_version
+        for key, value in (("study_id", study_id), ("session_id", session_id)):          # the Prolific ids of the page address
+            if value is not None:
+                body[key] = value
         result = self._post("participant-start", body)
         if not result.get("needs_consent"):
             self.participant_id, self.participant_token = result["participant_id"], result["token"]
@@ -96,6 +99,14 @@ class Client:
 
     def finish(self):
         return self._post("run-finish", {"run_id": self.run_id, "token": self.token})
+
+    def confirm_code(self):
+        """The participant says the completion code was entered on Prolific (the menu's Continue): {"code_confirmed_at"}. 403 no_code_yet before a finished study with a code."""
+        return self._post("confirm-code", {"participant_id": self.participant_id, "participant_token": self.participant_token})
+
+    def cash_out(self):
+        """Ask for the bonus and close the participant (no run starts or resumes afterwards): {"cashed_out_at"}. 403 code_not_confirmed before confirm_code()."""
+        return self._post("cash-out", {"participant_id": self.participant_id, "participant_token": self.participant_token})
 
     def feedback(self, text):
         """The participant's free-text feedback (one per run; a second call replaces it). Allowed after finish()."""

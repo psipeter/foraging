@@ -85,16 +85,21 @@ public class InstructionsPanel : MonoBehaviour
             return;
         }
 
-        HintPill.Create(UiStyle.Canvas("ControlsReminder", null, ReminderSortingOrder).transform, "ControlsReminder", 44f, 0.5f).Show(FormatControls(sessionConfig.ControlsReminder));
+        HintPill.Create(UiStyle.Canvas("ControlsReminder", null, ReminderSortingOrder).transform, "ControlsReminder", 44f, 0.5f).Show(FormatControls(sessionConfig.ControlsReminder, sessionConfig.AllowPause));
     }
 
     // "Mouse: look. W / S: walk." -> "[Mouse] look      [W / S] walk": each "Key: action" pair with the key as a chip, pairs spaced apart.
-    private static string FormatControls(string reminder)
+    private static string FormatControls(string reminder, bool allowPause)
     {
         var pairs = new System.Collections.Generic.List<string>();
         foreach (string part in reminder.Split(new[] { '.' }, System.StringSplitOptions.RemoveEmptyEntries))
         {
             int colon = part.IndexOf(':');
+            if (!allowPause && colon > 0 && part.Substring(0, colon).Trim() == "Escape")
+            {
+                continue;                          // no pause is offered
+            }
+
             pairs.Add(colon < 0 ? part.Trim() : $"[{part.Substring(0, colon).Trim()}] {part.Substring(colon + 1).Trim()}");
         }
 

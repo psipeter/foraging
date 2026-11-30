@@ -10,6 +10,9 @@ from the server's state, so the harvest state (open bout, per-bush progress on t
 fruit counts come from the logged fruit events, and the events logged in the gap (after the last uploaded frame, up to the resume)
 have no frames to be derived from: `verify` leaves them out.
 
+A session with `away` events (the game never paused, SessionConfig.allowPause off; a tab left hidden was played through on return, Assets/Scripts/Session/AwayCatchUp.cs) has jumps in the clock: the `away`
+event's `from` is the clock of the frame before the jump and `clock` how far the next frame's t moved on without frames; `replay_harvests` takes it out of that frame's dt.
+
 A foraging session with selection breaks (SelectionBreak: `rank_break_start` / `rank_break_end` events) plays a selection set in place: the real bushes are
 still there but grey and not harvestable, the set's bushes (not in the world file; their table is the `rank_set` event) stand in front of the player (on the selection stage), the harvest is aimed (no range, the selection's
 tolerance) and quick (`selectionFruitSeconds` a fruit), and presses are discarded from the break's start and each set's end up to the next
@@ -291,6 +294,8 @@ def replay_harvests(log):
     held_prev = False
     resumes = sorted((e for e in ev if e["type"] == "session_resume"), key=lambda e: e["t"])
     next_resume = 0
+    # `away` events (AwayCatchUp, DataLogger.AdvanceClock): the clock jumped by `clock` seconds after the frame at t = `from` without frames in between; that is not a long frame.
+    jumps = {round(float(_payload(e)["from"]), 4): float(_payload(e)["clock"]) for e in ev if e["type"] == "away" and "from" in _payload(e)}
 
     def release(t, forced):
         nonlocal target, timer
@@ -315,7 +320,7 @@ def replay_harvests(log):
                     taken[e["tree_id"]] += 1
                     total = e["running_total"] if not math.isnan(e["running_total"]) else total + e["reward"]
             exhausted = taken >= n_fruits
-        dt = t - t_prev
+        dt = t - t_prev - jumps.get(round(float(t_prev), 4), 0.0)
         t_prev = t
         in_break = any(lo + 1e-9 < t <= hi + 1e-9 for lo, hi in windows)
         if was_in_break and not in_break:

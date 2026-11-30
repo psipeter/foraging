@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: PCX
   m_EditorClassIdentifier: Assembly-CSharp::ExperimentConfig
   code: PCX
-  title: 'Pilot: Complexity'
+  title: Complexity study
   requires:
   - TUT
   sessions:
@@ -23,6 +23,6 @@ MonoBehaviour:
   countsTowardTotal: 1
   estimatedMinutes: 15
   typicalPoints: 0
-  paymentFinish: 1.5
+  paymentFinish: 3
   paymentBonus: 0.01
   paymentBonusPoints: 100

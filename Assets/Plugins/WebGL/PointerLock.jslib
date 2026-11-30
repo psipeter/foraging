@@ -15,9 +15,5 @@ mergeInto(LibraryManager.library, {
         request.catch(function () {});
       }
     }
-  },
-  // Leaves the page for another address (the Prolific completion page).
-  RedirectTo: function (url) {
-    window.location.href = UTF8ToString(url);
   }
 });

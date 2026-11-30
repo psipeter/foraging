@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: PSC
   m_EditorClassIdentifier: Assembly-CSharp::ExperimentConfig
   code: PSC
-  title: 'Pilot: Spacing'
+  title: Spacing study
   requires:
-  - TUT
+  - PCX
   sessions:
   - {fileID: 11400000, guid: ce4a8ff1be13228428ba3ad2843c6465, type: 2}
   - {fileID: 11400000, guid: 00b73e59e02626ec8a8bced711ead3bc, type: 2}
@@ -23,6 +23,6 @@ MonoBehaviour:
   countsTowardTotal: 1
   estimatedMinutes: 15
   typicalPoints: 0
-  paymentFinish: 1.5
+  paymentFinish: 3
   paymentBonus: 0.01
   paymentBonusPoints: 100

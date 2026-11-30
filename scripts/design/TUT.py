@@ -6,7 +6,7 @@ The instruction page and the hints are `instructions_S1.txt` and `hints_S1.txt`,
 
 import value_maps
 from design import Instance
-from design.FOR import DENSE_SELECTION_FIELDS, SELECTION_TEXT, CROSSHAIR_RADIUS, CROSSHAIR_RING_DEG, FEEDBACK_FIELDS, SELECTION_FIELDS, _fields
+from design.FOR import ALLOW_PAUSE, DENSE_SELECTION_FIELDS, SELECTION_TEXT, CROSSHAIR_RADIUS, CROSSHAIR_RING_DEG, FEEDBACK_FIELDS, SELECTION_FIELDS, _fields
 
 CODE = "TUT"
 TITLE = "Tutorial"
@@ -14,9 +14,9 @@ REQUIRES = ()
 COUNTS_TOWARD_TOTAL = False
 TEMPLATE_SESSION = "FOR_S1"             # copied only when the session has no asset yet (the lighting, camera and so on come from it)
 
-SECONDS = 150
-TUT_SCHEDULE = {"selectionTimes.Array.size": 2, "selectionTimes.Array.data[0]": 30.0, "selectionTimes.Array.data[1]": 90.0, "selectionPoolSets": 2}      # the pilots' dense selection (design/FOR.py) played twice, at 30 s and 90 s of the 150 (the time popups sit at 60 s and 120 s)
-CONTROLS_REMINDER = "Mouse: look. W / S: walk. Space: hold to harvest. Escape: pause"      # the bar at the bottom of the screen for the whole tutorial ("Key: action" pairs, `InstructionsPanel.FormatControls`)
+SECONDS = 150 if ALLOW_PAUSE else 120          # without the pause hint (its last 30 s) the tutorial is 30 s shorter
+TUT_SCHEDULE = {"selectionTimes.Array.size": 2, "selectionTimes.Array.data[0]": 30.0, "selectionTimes.Array.data[1]": 90.0, "selectionPoolSets": 2}      # the pilots' dense selection (design/FOR.py) played twice, at 30 s and 90 s (the time popups sit at 60 s, and with a pause hint at 120 s)
+CONTROLS_REMINDER = "Mouse: look. W / S: walk. Space: hold to harvest" + (". Escape: pause" if ALLOW_PAUSE else "")      # the bar at the bottom of the screen for the whole tutorial ("Key: action" pairs, `InstructionsPanel.FormatControls`)
 LABEL = "Tutorial"                      # the small blue line over every instruction screen and popup, and on the end screen
 
 INSTRUCTIONS = """Controls
@@ -64,6 +64,8 @@ Press [Enter] to continue
 Selection
 
 **Select** the most valuable bushes based on what you learned
+**Click** a bush to select or unselect it
+Press [Space] to confirm your choices
 
 Press [Enter] to continue
 
@@ -75,14 +77,16 @@ These **hidden** points are added at the end of the session
 
 Press [Enter] to continue
 
-@time_left 90
+@time_left {TIME_LEFT}
 Scoring
 
 You have a limited **time** in each session
 Learn and harvest **efficiently** to earn more **points**
 
 Press [Enter] to continue
+"""
 
+PAUSE_HINT = """
 @time_left 30
 Pausing
 
@@ -109,4 +113,5 @@ def instances():
 
 
 def texts():
-    return {"instructions_S1.txt": INSTRUCTIONS, "hints_S1.txt": HINTS}
+    hints = HINTS.replace("{TIME_LEFT}", "90" if ALLOW_PAUSE else "60") + (PAUSE_HINT if ALLOW_PAUSE else "")
+    return {"instructions_S1.txt": INSTRUCTIONS, "hints_S1.txt": hints}

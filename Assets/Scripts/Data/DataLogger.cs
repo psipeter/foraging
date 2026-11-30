@@ -41,6 +41,7 @@ public class DataLogger : MonoBehaviour
     private float _lastFlush;
     private float _lastFrameFlush;
     private bool _paused;
+    private bool _mouseFree;
     private bool _finalized;
     private string _startedAtUtc;
 
@@ -244,6 +245,12 @@ public class DataLogger : MonoBehaviour
             _pendingFrames.Add(FrameQ.From(_t, p.x, p.z, yaw, pitch, keys));
         }
 
+        if (PointerLockGuard.MouseFree != _mouseFree)
+        {
+            _mouseFree = PointerLockGuard.MouseFree;
+            LogEvent(_mouseFree ? "mouse_lost" : "mouse_regained");          // the game keeps running meanwhile (SessionConfig.allowPause off)
+        }
+
         bool paused = Time.timeScale <= 0f;
         if (paused != _paused)
         {
@@ -258,6 +265,19 @@ public class DataLogger : MonoBehaviour
         {
             Flush();
         }
+    }
+
+    // The session clock jumps by `seconds` (AwayCatchUp: time the participant was away is played through without frames) and the `away` event says so: its payload's `from` is the clock
+    // before the jump (the last row's t), `clock` how far t moved. scripts/replay.py takes `clock` out of the frame that follows, so the jump is not a long frame.
+    public void AdvanceClock(double seconds, params (string key, object value)[] fields)
+    {
+        double from = _t;
+        _t += seconds;
+        var all = new (string key, object value)[fields.Length + 2];
+        all[0] = ("from", from);
+        all[1] = ("clock", seconds);
+        System.Array.Copy(fields, 0, all, 2, fields.Length);
+        LogEvent("away", payload: Json.Obj(all));
     }
 
     private void OnApplicationFocus(bool focused)

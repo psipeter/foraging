@@ -5,8 +5,8 @@ from design import tabled
 from design.common import instruction_page
 
 CODE = "PSC"
-TITLE = "Pilot: Spacing"
-REQUIRES = ("TUT",)
+TITLE = "Spacing study"
+REQUIRES = ("PCX",)
 TEMPLATE_SESSION = "FOR_S1"
 
 

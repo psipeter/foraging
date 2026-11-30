@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: PSP
   m_EditorClassIdentifier: Assembly-CSharp::ExperimentConfig
   code: PSP
-  title: 'Pilot: Sparsity'
+  title: Sparsity study
   requires:
-  - TUT
+  - PCX
   sessions:
   - {fileID: 11400000, guid: 7571d9d3c392c3118910d86d825d2e05, type: 2}
   - {fileID: 11400000, guid: d1baeb12c13e4be72badaca2172f02c8, type: 2}
@@ -23,6 +23,6 @@ MonoBehaviour:
   countsTowardTotal: 1
   estimatedMinutes: 15
   typicalPoints: 0
-  paymentFinish: 1.5
+  paymentFinish: 3
   paymentBonus: 0.01
   paymentBonusPoints: 100

@@ -20,3 +20,6 @@ MonoBehaviour:
   countsTowardTotal: 0
   estimatedMinutes: 4
   typicalPoints: 0
+  paymentFinish: 0
+  paymentBonus: 0
+  paymentBonusPoints: 100

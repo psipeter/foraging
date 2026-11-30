@@ -485,6 +485,51 @@ def test_the_menu_lists_the_experiments_with_the_participants_standing_and_locks
     assert env["db"].execute("select experiment, build_commit from public.runs where run_id = %s", (two["run_id"],)).fetchone() == {"experiment": "TWO", "build_commit": MENU_COMMIT}
 
 
+def test_confirming_the_code_and_cashing_out_are_gated_close_the_participant_and_keep_the_prolific_ids(env):
+    c = client(env, commit=MENU_COMMIT)
+    login = c.login("PID_cash", study_id="STUDY1", session_id="SESS1")
+    assert login["code_confirmed_at"] is None and login["cashed_out_at"] is None
+    with raises(403, "no_code_yet"):
+        c.confirm_code()                                                                    # nothing finished yet
+    with raises(403, "code_not_confirmed"):
+        c.cash_out()
+    c.start("ONE", login=False)
+    assert c.login("PID_cash")["completion_code"] is None
+    play_one_session(c)
+    assert c.login("PID_cash")["completion_code"] == "CODE-ONE"
+    first = c.confirm_code()["code_confirmed_at"]
+    assert c.confirm_code()["code_confirmed_at"] == first                                   # idempotent
+    again = c.login("PID_cash")
+    assert again["code_confirmed_at"] == first and again["cashed_out_at"] is None
+    row = env["db"].execute("select study_id, session_id from public.participants where participant_id = %s", (c.participant_id,)).fetchone()
+    assert row == {"study_id": "STUDY1", "session_id": "SESS1"}                              # a login without ids keeps them
+    c.start("TWO", login=False)                                                              # an unfinished run of the second study
+    stamp = c.cash_out()["cashed_out_at"]
+    assert c.cash_out()["cashed_out_at"] == stamp
+    with raises(403, "cashed_out"):
+        c.start("TWO", login=False)                                                          # not resumed
+    done = c.start("ONE", login=False)                                                       # a finished one is still shown
+    assert done["status"] == "finished" and done["completion_code"] == "CODE-ONE"
+    other = client(env, commit=MENU_COMMIT)
+    other.login("PID_cash2")
+    with raises(401, "unauthorized"):
+        other.participant_id = c.participant_id
+        other.cash_out()
+    closed = client(env, commit=MENU_COMMIT)
+    closed.login("PID_cash")
+    with raises(403, "cashed_out"):
+        closed.start("TWO", login=False)
+
+
+def test_the_practice_only_participant_cannot_confirm_a_code_without_a_coded_study(env):
+    c = client(env)
+    c.login("PID_nocode")
+    c.start(login=False)
+    play_two_sessions(c)
+    with raises(403, "no_code_yet"):
+        c.confirm_code()
+
+
 def test_menu_points_are_completed_foraging_plus_ranking_points_without_the_practice_ones(env):
     c = client(env)
     c.login("PID_points")

@@ -147,7 +147,7 @@ public class AimCrosshair : MonoBehaviour
 
     private void Update()
     {
-        bool live = Time.timeScale > 0f && _config.CrosshairAlpha > 0f;      // not over the instruction screen or a pause, and not switched off
+        bool live = Time.timeScale > 0f && _config.CrosshairAlpha > 0f && !SelectionStage.Showing;      // not over the instruction screen or a pause, and not switched off
         if (_root.gameObject.activeSelf != live)
         {
             _root.gameObject.SetActive(live);

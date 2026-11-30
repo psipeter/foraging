@@ -67,7 +67,7 @@ public class CameraController : MonoBehaviour
 
         // Mouse deltas are displacements, not rates: no Time.deltaTime. Skip while paused (instructions
         // screen) or frozen (session end only; harvesting locks walking, not looking) so the pending delta is discarded, not applied late.
-        if (Time.timeScale <= 0f || (playerController != null && playerController.IsFrozen))
+        if (Time.timeScale <= 0f || PointerLockGuard.MouseFree || (playerController != null && playerController.IsFrozen))
         {
             return;
         }

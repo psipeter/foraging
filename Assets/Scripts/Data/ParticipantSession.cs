@@ -26,6 +26,9 @@ public class LoginReply
     public string participant_id;
     public string token;
     public ExperimentStanding[] experiments;
+    public string code_confirmed_at;  // when the participant pressed Continue after entering the completion code on Prolific (empty: not yet)
+    public string cashed_out_at;      // when the participant cashed out (empty: not yet); afterwards no run starts or resumes
+    public string completion_code;    // the shared completion code, once a study that carries one is finished (empty before)
 }
 
 // What `run-start` returns for an experiment: a run to play (a token, and a resume to continue where the participant stopped) or, for a
@@ -51,6 +54,9 @@ public static class ParticipantSession
     public static string ParticipantId;
     public static string Token;
     public static ExperimentStanding[] Standings;
+    public static string CompletionCode;       // the shared Prolific code (null until a study that carries one is finished)
+    public static bool CodeConfirmed;          // the participant said the code was entered on Prolific (the menu's Continue)
+    public static bool CashedOut;              // the participant asked for the bonus: the menu is closed
 
     // The run the menu started, for DataPipeline to adopt when the game scene loads (null: no run, the game records locally only).
     public static RunReply PendingRun;
@@ -62,6 +68,8 @@ public static class ParticipantSession
     {
         ProlificId = ConsentVersion = ParticipantId = Token = null;
         Standings = null;
+        CompletionCode = null;
+        CodeConfirmed = CashedOut = false;
         PendingRun = null;
     }
 
@@ -76,6 +84,7 @@ public static class ParticipantSession
     public static IEnumerator Login(OnlineSettings settings, string pid, string consentVersion, ConsentRecord consent, Action<LoginReply> done, Action<string> failed)
     {
         string body = Json.Obj(("build", new Json.Raw(BuildJson(BuildInfo.Read()))), ("prolific_pid", pid),
+            ("study_id", OnlineSettings.UrlParameter("STUDY_ID")), ("session_id", OnlineSettings.UrlParameter("SESSION_ID")),
             ("consent_version", consent == null ? consentVersion : null),
             ("consent", consent != null ? new Json.Raw(Json.Obj(("version", consent.version), ("signature", consent.signature), ("at", consent.at))) : null));
         yield return HttpSink.Call(settings.url, settings.apikey, "participant-start", System.Text.Encoding.UTF8.GetBytes(body), request =>
@@ -94,6 +103,9 @@ public static class ParticipantSession
                 ParticipantId = reply.participant_id;
                 Token = reply.token;
                 Standings = reply.experiments ?? new ExperimentStanding[0];
+                CompletionCode = string.IsNullOrEmpty(reply.completion_code) ? null : reply.completion_code;
+                CodeConfirmed = !string.IsNullOrEmpty(reply.code_confirmed_at);
+                CashedOut = !string.IsNullOrEmpty(reply.cashed_out_at);
             }
 
             done(reply);
@@ -131,5 +143,17 @@ public static class ParticipantSession
     {
         byte[] body = System.Text.Encoding.UTF8.GetBytes(Json.Obj(("run_id", runId), ("token", Token), ("text", text)));
         yield return HttpSink.Call(settings.url, settings.apikey, "feedback", body, request => done(request.result == UnityWebRequest.Result.Success));
+    }
+
+    // The participant says the completion code was entered on Prolific (the menu's Continue): unlocks the optional studies and cash out.
+    public static IEnumerator ConfirmCode(OnlineSettings settings, Action<bool> done) => ParticipantCall(settings, "confirm-code", done);
+
+    // The participant asks for the bonus: the server closes the menu (no run starts or resumes afterwards).
+    public static IEnumerator CashOut(OnlineSettings settings, Action<bool> done) => ParticipantCall(settings, "cash-out", done);
+
+    private static IEnumerator ParticipantCall(OnlineSettings settings, string function, Action<bool> done)
+    {
+        byte[] body = System.Text.Encoding.UTF8.GetBytes(Json.Obj(("participant_id", ParticipantId), ("participant_token", Token)));
+        yield return HttpSink.Call(settings.url, settings.apikey, function, body, request => done(request.result == UnityWebRequest.Result.Success));
     }
 }

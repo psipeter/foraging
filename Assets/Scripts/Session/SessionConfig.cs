@@ -108,6 +108,34 @@ public class SessionConfig : ScriptableObject
     [Range(0f, 1f)]
     [FormerlySerializedAs("rankingStageWorldGray")] [SerializeField] private float selectionStageWorldGray = 0.6f;
 
+    [Header("Selection minigame")]
+    [Tooltip("\"minigame\": the world fades to black and the selection is played on its own flat stage, seen from a fixed camera, by clicking the bushes (the break ends at the last pick). \"wall\": the older stage in front of the player (the fields above).")]
+    [SerializeField] private string selectionStyle = "wall";
+    [Tooltip("Degrees the minigame's camera looks down (0 = level, 90 = straight down). The camera is fixed.")]
+    [SerializeField] private float selectionCameraPitch = 40f;
+    [Tooltip("Distance (units) from the camera to the middle of the grid.")]
+    [SerializeField] private float selectionCameraDistance = 46f;
+    [Tooltip("Vertical field of view (degrees) of the minigame's camera.")]
+    [SerializeField] private float selectionCameraFov = 40f;
+    [Tooltip("Units the camera aims short of the grid's middle: the far rows are squeezed by the perspective, so aiming at the middle puts the grid low on the screen; a larger value moves it up.")]
+    [SerializeField] private float selectionCameraShift = 5f;
+    [Tooltip("How a picked bush is marked in the minigame: \"ring\" (a solid ring on the ground under it) or \"rim\" (the bush's glow).")]
+    [SerializeField] private string selectionMarker = "ring";
+    [Tooltip("Colour of the ring under a picked bush.")]
+    [SerializeField] private Color selectionRingColor = Color.white;
+    [Tooltip("Colour beyond the ground's edge and the fallback ground colour when there is no terrain material (the ground is the terrain's grassland texture).")]
+    [SerializeField] private Color selectionGroundColor = new Color(0.36f, 0.55f, 0.24f);
+    [Tooltip("Intensity of the minigame's own light (the sun is off meanwhile, so every selection is lit alike).")]
+    [SerializeField] private float selectionLightIntensity = 1.1f;
+    [Tooltip("Ambient colour of the minigame.")]
+    [SerializeField] private Color selectionAmbient = new Color(0.50f, 0.52f, 0.56f);
+    [Tooltip("Pixels the minigame's cursor moves per count of mouse movement (the mouse stays captured; the cursor is drawn by the game).")]
+    [SerializeField] private float selectionCursorSpeed = 1f;
+    [Tooltip("A click hits a bush if it lands inside its canopy enlarged by this factor.")]
+    [SerializeField] private float selectionPickScale = 1.2f;
+    [Tooltip("Seconds to fade to black before the minigame and back after it, and to hold the last pick on screen.")]
+    [SerializeField] private float selectionBlackSeconds = 0.5f;
+
     [Header("Instructions")]
     [Tooltip("File in StreamingAssets shown before this session. '{part}' and '{total}' are replaced by this session's number and the count of sessions.")]
     [SerializeField] private string instructionsFile = "instructions.txt";
@@ -119,6 +147,10 @@ public class SessionConfig : ScriptableObject
     [SerializeField] private string scoreCaptionForaging = "";
     [SerializeField] private string scoreCaptionSelection = "";
     [SerializeField] private string scoreNote = "";
+    [Tooltip("true: releasing the mouse (Escape) pauses the game behind \"click to continue\" (the clock stops) and the tutorial offers the pause. false (the default): nothing is offered; releasing the mouse shows a warning screen while the game and the clock keep running, and a tab left for more than awayThresholdSeconds is caught up on return (AwayCatchUp).")]
+    [SerializeField] private bool allowPause = false;
+    [Tooltip("A gap this long (seconds) between two frames while the game runs, with allowPause off, is time the participant was away (a hidden tab): on their return click the session clock is fast-forwarded by it.")]
+    [SerializeField] private float awayThresholdSeconds = 5f;
     [Tooltip("Optional text kept on screen during the session (empty = none).")]
     [SerializeField] private string controlsReminder = "";
     [Tooltip("Opacity (0-1) of the controls reminder.")]
@@ -435,6 +467,19 @@ public class SessionConfig : ScriptableObject
     public float SelectionStageMargin => selectionStageMargin;
     public float SelectionStageTilt => selectionStageTilt;
     public float SelectionStageWorldGray => selectionStageWorldGray;
+    public string SelectionStyle => selectionStyle;
+    public float SelectionCameraPitch => selectionCameraPitch;
+    public float SelectionCameraDistance => selectionCameraDistance;
+    public float SelectionCameraFov => selectionCameraFov;
+    public float SelectionCameraShift => selectionCameraShift;
+    public string SelectionMarker => selectionMarker;
+    public Color SelectionRingColor => selectionRingColor;
+    public Color SelectionGroundColor => selectionGroundColor;
+    public float SelectionLightIntensity => selectionLightIntensity;
+    public Color SelectionAmbient => selectionAmbient;
+    public float SelectionCursorSpeed => selectionCursorSpeed;
+    public float SelectionPickScale => selectionPickScale;
+    public float SelectionBlackSeconds => selectionBlackSeconds;
     public string HintsFile => hintsFile;
     public string SessionLabel => sessionLabel;
     public string ScoreCaptionForaging => scoreCaptionForaging;
@@ -452,6 +497,8 @@ public class SessionConfig : ScriptableObject
     }
     public string InstructionsFile => instructionsFile;
     public string ControlsReminder => controlsReminder;
+    public bool AllowPause => allowPause;
+    public float AwayThresholdSeconds => awayThresholdSeconds;
     public float ControlsReminderOpacity => controlsReminderOpacity;
     public float RewardFeedbackMax => rewardFeedbackMax;
     public float RewardSizeScaling => rewardSizeScaling;

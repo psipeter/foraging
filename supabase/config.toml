@@ -429,3 +429,9 @@ verify_jwt = false
 
 [functions.feedback]
 verify_jwt = false
+
+[functions.confirm-code]
+verify_jwt = false
+
+[functions.cash-out]
+verify_jwt = false

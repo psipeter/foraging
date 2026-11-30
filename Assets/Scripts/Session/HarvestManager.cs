@@ -51,6 +51,7 @@ public class HarvestManager : MonoBehaviour
     private HarvestHint _hint = HarvestHint.None;
     private bool _targetInCone;
     private bool _blocked;
+    private bool _suspended;
     private float _targetSignedOffAngle;
     private Vector3 _eye;                       // the camera's position and forward this frame, for the crosshair's hit test
     private Vector3 _forward;
@@ -89,6 +90,12 @@ public class HarvestManager : MonoBehaviour
         OnScoreChanged?.Invoke(_runningTotal);
     }
 
+    // The selection minigame has its own camera and cursor: nothing here (focus, highlights, hints, harvest) runs meanwhile.
+    public void SetSuspended(bool suspended)
+    {
+        _suspended = suspended;
+    }
+
     // While blocked no bout can start and Space presses are discarded (the gap between selection sets). The caller
     // ends any open bout first; replay mirrors the window with the rank_break_start / rank_set_end ... rank_go / rank_break_end events.
     public void SetBlocked(bool blocked)
@@ -112,6 +119,14 @@ public class HarvestManager : MonoBehaviour
     {
         if (playerController == null || cameraController == null || sessionConfig == null)
         {
+            return;
+        }
+
+        if (_suspended)
+        {
+            FocusTreeId = -1;
+            FocusFill = -1f;
+            SetHint(HarvestHint.None);
             return;
         }
 

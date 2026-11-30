@@ -5,7 +5,7 @@ from design import tabled
 from design.common import instruction_page
 
 CODE = "PCX"
-TITLE = "Pilot: Complexity"
+TITLE = "Complexity study"
 REQUIRES = ("TUT",)
 TEMPLATE_SESSION = "FOR_S1"
 

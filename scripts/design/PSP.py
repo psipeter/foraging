@@ -5,8 +5,8 @@ from design import tabled
 from design.common import instruction_page
 
 CODE = "PSP"
-TITLE = "Pilot: Sparsity"
-REQUIRES = ("TUT",)
+TITLE = "Sparsity study"
+REQUIRES = ("PCX",)
 TEMPLATE_SESSION = "FOR_S1"
 
 

@@ -78,7 +78,7 @@ const CONFLICTS = ['no_session', 'session_gap', 'gap_events', 'gap_trajectory', 
 
 export function fromDbError(e: DbError): HttpError {
   if (e.message === 'unauthorized') return new HttpError(401, 'unauthorized');
-  if (['unknown_build', 'unknown_world', 'unknown_experiment', 'prerequisite_unmet', 'reduced_run_not_allowed'].includes(e.message)) return new HttpError(403, e.message);
+  if (['unknown_build', 'unknown_world', 'unknown_experiment', 'prerequisite_unmet', 'reduced_run_not_allowed', 'cashed_out', 'no_code_yet', 'code_not_confirmed'].includes(e.message)) return new HttpError(403, e.message);
   if (CONFLICTS.includes(e.message)) return new HttpError(409, e.message);
   if (/^2[23]/.test(e.code)) return new HttpError(400, 'invalid', 'a field has the wrong type, is missing or violates a constraint');
   console.error('database error', e.code, e.message);
@@ -98,7 +98,7 @@ function build(body: Body) {
 
 const participantId = (body: Body) => uuid(body, 'participant_id');
 
-// {build, prolific_pid?, consent_version?, consent?: {version, signature, at}} logs a participant in (a returning Prolific ID gets a fresh
+// {build, prolific_pid?, study_id?, session_id?, consent_version?, consent?: {version, signature, at}} logs a participant in (a returning Prolific ID gets a fresh
 // token) and returns {participant_id, token, experiments: [{code, title, n_sessions, status, sessions_done, unlocked}]}. With a consent
 // version (or a consent) the server asks for the signature of a participant who has none of that version on file: {needs_consent: true},
 // nothing issued. Without either, no consent is asked (a development build with no consent screen).
@@ -116,8 +116,11 @@ export function participantStart(db: Db, body: Body) {
       consent = { version: str(c, 'version', 100), signature: str(c, 'signature', 200), at };
     }
     const version = consent ? consent.version : str(body, 'consent_version', 100, false);
+    const study = str(body, 'study_id', 64, false);
+    const session = str(body, 'session_id', 64, false);
+    for (const id of [study, session]) if (id !== null && !PID.test(id)) bad('study_id and session_id have unexpected characters');
     const token = newToken();
-    const result = await db.call('server.start_participant', [await sha256Hex(token), clean, pid, version, consent]);
+    const result = await db.call('server.start_participant', [await sha256Hex(token), clean, pid, version, consent, study, session]);
     return result.needs_consent ? result : { ...result, token };
   });
 }
@@ -172,6 +175,24 @@ export function runFinish(db: Db, body: Body) {
   return guarded(async () => {
     const hash = await sha256Hex(str(body, 'token', 100) as string);
     return await db.call('server.finish_run', [runId(body), hash]);
+  });
+}
+
+// {participant_id, participant_token} -> {code_confirmed_at}: the participant says the completion code was entered on Prolific (the menu's Continue);
+// 403 no_code_yet before a finished experiment that carries a code. Idempotent.
+export function confirmCode(db: Db, body: Body) {
+  return guarded(async () => {
+    const hash = await sha256Hex(str(body, 'participant_token', 100) as string);
+    return await db.call('server.confirm_code', [participantId(body), hash]);
+  });
+}
+
+// {participant_id, participant_token} -> {cashed_out_at}: asks for the bonus and closes the participant (no run starts or resumes afterwards, 403 cashed_out);
+// 403 code_not_confirmed before confirm-code. Idempotent.
+export function cashOut(db: Db, body: Body) {
+  return guarded(async () => {
+    const hash = await sha256Hex(str(body, 'participant_token', 100) as string);
+    return await db.call('server.cash_out', [participantId(body), hash]);
   });
 }
 

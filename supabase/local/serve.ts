@@ -1,6 +1,6 @@
-// serve.ts -- the five Edge Functions on a local port, without the Supabase platform (no Docker needed):
+// serve.ts -- the seven Edge Functions on a local port, without the Supabase platform (no Docker needed):
 //   FORAGING_DB_URL=postgresql://... SUPABASE_ANON_KEY=testkey PORT=54399 deno run -A supabase/local/serve.ts
-// Paths /participant-start, /run-start, /append, /run-finish and /feedback, as the deployed functions are under /functions/v1/.
+// Paths /participant-start, /run-start, /append, /run-finish, /feedback, /confirm-code and /cash-out, as the deployed functions are under /functions/v1/.
 
 import { routes } from '../functions/_shared/routes.ts';
 

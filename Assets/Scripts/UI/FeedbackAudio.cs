@@ -43,6 +43,7 @@ public class FeedbackAudio : MonoBehaviour
         HarvestManager.OnFruitCollected += HandleFruitCollected;
         HarvestManager.OnBushExhausted += HandleBushExhausted;
         SelectionBreak.OnSetScored += HandleSetScored;
+        SelectionStage.OnClicked += HandleStageClicked;
         InstructionsScreen.OnOpened += HandlePopupOpened;
     }
 
@@ -51,6 +52,7 @@ public class FeedbackAudio : MonoBehaviour
         HarvestManager.OnFruitCollected -= HandleFruitCollected;
         HarvestManager.OnBushExhausted -= HandleBushExhausted;
         SelectionBreak.OnSetScored -= HandleSetScored;
+        SelectionStage.OnClicked -= HandleStageClicked;
         InstructionsScreen.OnOpened -= HandlePopupOpened;
     }
 
@@ -58,6 +60,12 @@ public class FeedbackAudio : MonoBehaviour
     private void HandleSetScored()
     {
         Play(Cue.SelectionDone, 1f);
+    }
+
+    // A click in the selection minigame: the neutral selection tick, higher for a pick and lower for an unpick.
+    private void HandleStageClicked(bool picked)
+    {
+        Play(Cue.SelectionPick, picked ? 1.5f : 0.9f);
     }
 
     // An instruction popup opens: one quiet pip, the same for every popup.

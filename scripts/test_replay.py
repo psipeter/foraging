@@ -643,3 +643,17 @@ def test_a_bush_grown_out_of_a_wall_is_aimed_along_its_own_axis_not_the_worlds()
     tipped = replay._aimed(centres, np.array([2.0]), np.array([1.0]), eye, forward, 0.0, up=np.array([[0.0, 0.0, -1.0]]))
     assert not upright[0]                                   # half the height is 1: the ray goes over it
     assert tipped[0]                                        # its axis points at the eye, so it is 2 across in every direction on the screen
+
+
+def test_an_away_jump_in_the_clock_is_not_a_long_frame():
+    # Space held 1.0 s, then the clock jumps 40 s with no frames (an `away` event at the last frame's t), then 1.0 s more: the bout is one 0.8 s fruit, not 40 s of fruits.
+    first = [(0, 7.0, 0.0, 4)] * 100
+    second = [(0, 7.0, 0.0, 4)] * 100
+    log = toy_log(first + second, events=[_ev("away", 1.0, **{"from": 1.0, "clock": 40.0, "seconds": 40.0, "session": 40.0, "skipped": []})])
+    log.traj[100:, 0] += 40.0                                           # the second half's t is 40 s later
+    plain = toy_log(first + second)
+    jumped = replay_harvests(log)
+    assert len(fruits(jumped)) == len(fruits(replay_harvests(plain))) == 2
+    wrong = toy_log(first + second)
+    wrong.traj[100:, 0] += 40.0
+    assert len(fruits(replay_harvests(wrong))) > 2                      # without the event the jump would be 40 s of harvesting

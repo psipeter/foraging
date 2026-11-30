@@ -512,3 +512,14 @@ def test_a_log_with_the_pre_rename_ranking_config_keys_is_unsupported_not_misrea
     ctx.row["config"]["rankingEvery"] = 1
     assert "ranking*" in ctx.unsupported and failing(ctx) == {"format"}
     assert replay.old_ranking_config({"rankingEvery": 1}) and not replay.old_ranking_config({"selectionEvery": 1, "rankScale": 3})
+
+
+def test_a_selection_skipped_while_the_participant_was_away_is_not_a_missing_break():
+    # three selections are scheduled, two were played; the third was missed entirely during an `away` and logged `rank_skipped`
+    ctx = golden()
+    ctx.config["selectionTimes"] = [4.0, 10.0, 12.0]
+    assert by_name(v.run_checks(ctx))["scheduled breaks"].status == FAIL                    # a break is missing
+    ctx.events.append(event(17.0, "rank_skipped", payload={"n": 3, "scheduled": 12.0}))
+    ctx.events.sort(key=lambda e: e["t"])
+    reseq(ctx.events)
+    assert by_name(v.run_checks(ctx))["scheduled breaks"].status == PASS

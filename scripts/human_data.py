@@ -16,6 +16,8 @@
         sessions          run_id, session_index, name, practice, started_at, ended_at, wall_s, duration_s (configured length),
                           foraging_points and ranking_points (as logged at the session's end; the total is their sum), n_fruits, n_sets, n_correct_pairs, n_total_pairs, frames, mean_frame_ms, max_frame_ms,
                           config and display (JSON text), and at the end experiment (the run's)
+        payees            one row per participant, replaced at every download: participant_id, participant (the Prolific ID), code_confirmed_at (the menu's Continue),
+                          cashed_out_at (the menu's Cash out), study_id and session_id (the Prolific ids of the page address); scripts/bonus.py reads it
         events            the `events` table (payload as JSON text); the view `fruits` is its type = 'fruit' rows
         ranking_sets      the `ranking_sets` table, as in rundata.SELECTION_COLUMNS, plus run_id and session_index (a set is one row: `bushes`
                           is JSON text; `Humans.picks()` and the `ranking_picks` view give one row per bush)
@@ -58,6 +60,11 @@ select r.run_id, r.participant_id, r.experiment, r.status, r.platform, r.build_c
                 (select max(received_at) from public.trajectory t where t.run_id = r.run_id)) as last_event
 from public.runs r order by r.started_at"""
 
+PAYEES_SQL = """
+select p.participant_id, (select prolific_pid from public.pid_registry g where g.participant_id = p.participant_id) as participant,
+       p.code_confirmed_at, p.cashed_out_at, p.study_id, p.session_id
+from public.participants p order by p.created_at"""
+
 TABLES = (   # name, select, order: one query per page, restricted to the runs being downloaded
     ("sessions", "select * from public.sessions", "run_id, session_index"),
     ("events", "select * from public.events", "run_id, session_index, seq"),
@@ -84,6 +91,7 @@ create view if not exists ranking_picks as
            json_extract(b.value, '$.moisture') as moisture, json_extract(b.value, '$.value') as value, json_extract(b.value, '$.rank') as rank,
            json_extract(b.value, '$.start_time') as start_time, json_extract(b.value, '$.finish_time') as finish_time, json_extract(b.value, '$.fruits') as fruits
     from ranking_sets t, json_each(t.bushes) b where t.bushes is not null;
+create table if not exists payees (participant_id text primary key, participant text, code_confirmed_at text, cashed_out_at text, study_id text, session_id text);
 create view if not exists fruits as
     select run_id, session_index, seq, t, tree_id, k, reward, running_total from events where type = 'fruit';
 """
@@ -177,7 +185,10 @@ def download(query, out=DATA_DIR, everything=False, log=print):
             with con:
                 _store_run(con, out, run, sessions[rid], by_run["events"][rid], by_run["trajectory"][rid], by_run["sets"][rid])
             log(f"  {rid[:8]}  {run['participant'] or '-':<14} {run['status']:<11} {run['n_sessions']} sessions")
-    with con:
+    with con:                                                    # who confirmed the code and who cashed out: small, so replaced whole (scripts/bonus.py reads it)
+        con.execute("delete from payees")
+        con.executemany("insert into payees values (?,?,?,?,?,?)",
+                        [(r["participant_id"], r["participant"], _utc(r["code_confirmed_at"]), _utc(r["cashed_out_at"]), r["study_id"], r["session_id"]) for r in query(PAYEES_SQL)])
         con.execute("update participants set on_server = 0")
         con.executemany("update participants set on_server = 1 where run_id = ?", [(r["run_id"],) for r in runs])
     gone = con.execute("select count(*) from participants where on_server = 0").fetchone()[0]

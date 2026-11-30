@@ -91,14 +91,46 @@ public class Bootstrap : MonoBehaviour
         {
             _status.Hide();
             bool consentLink = StreamingData.Exists(ConsentScreen.File);
+            MenuFlow flow = _settings.Active ? MenuFlow.For(ParticipantSession.Standings, _catalog) : null;
             MenuScreen menu = _settings.Active
-                ? MenuScreen.Show(MenuScreen.OnlineRows(ParticipantSession.Standings, _catalog), "Signed in as " + ParticipantSession.ProlificId, "", consentLink)
+                ? MenuScreen.Show(MenuScreen.OnlineRows(ParticipantSession.Standings, _catalog, flow), "Signed in as " + ParticipantSession.ProlificId, "", consentLink, flow)
                 : MenuScreen.Show(MenuScreen.OfflineRows(_catalog), "No data server: the data is saved on this computer only.", "", consentLink);
             yield return new WaitUntil(() => menu.Done);
             if (menu.ChosenCode == MenuScreen.ConsentCode)
             {
                 ConsentScreen consent = ConsentScreen.ShowView(_settings.Active);
                 yield return new WaitUntil(() => consent.Done);
+                continue;
+            }
+
+            if (menu.ChosenCode == MenuScreen.ContinueCode || menu.ChosenCode == MenuScreen.CashOutCode)
+            {
+                bool cashOut = menu.ChosenCode == MenuScreen.CashOutCode;
+                if (cashOut)
+                {
+                    CashOutScreen page = CashOutScreen.Show();
+                    yield return new WaitUntil(() => page.Done);
+                    if (!page.Confirmed)
+                    {
+                        continue;
+                    }
+                }
+
+                _status.Set("Foraging study", "Connecting", "Reaching the server.");
+                bool ok = false;
+                yield return cashOut ? ParticipantSession.CashOut(_settings, r => ok = r) : ParticipantSession.ConfirmCode(_settings, r => ok = r);
+                if (!ok)
+                {
+                    Fail("The server did not accept this step.");
+                    yield break;
+                }
+
+                yield return Refresh();
+                if (_failed)
+                {
+                    yield break;
+                }
+
                 continue;
             }
 
@@ -203,7 +235,7 @@ public class Bootstrap : MonoBehaviour
         _status.Set("Something went wrong", "We could not continue", reason + "\n\nPlease reload the page. If this continues, contact the researcher.");
     }
 
-    // The completion code of a finished experiment, with the optional feedback box and the way back (to Prolific, and to the menu).
+    // A finished experiment's screen: its points, the completion code (until the participant has said it was entered on Prolific), the optional feedback box and the way back to the menu.
     private IEnumerator ShowCompleted(string code, RunReply run)
     {
         ExperimentStanding standing = System.Array.Find(ParticipantSession.Standings, s => s.code == code);
@@ -214,10 +246,11 @@ public class Bootstrap : MonoBehaviour
 
         bool back = false;
         CompletionScreen screen = null;
-        screen = CompletionScreen.Show(title, counts ? points : (float?)null, run.completion_code, counts, counts && OnlineSettings.UrlParameter("PROLIFIC_PID") != null,
+        bool codeShown = counts && !ParticipantSession.CodeConfirmed;
+        screen = CompletionScreen.Show(title, counts ? points : (float?)null, run.completion_code, codeShown, MenuFlow.FinishNote(codeShown, counts),
             text => StartCoroutine(ParticipantSession.SendFeedback(_settings, run.run_id, text, ok =>
                 screen.SetStatus(ok ? "Thank you, your feedback was saved." : "Your feedback could not be sent. You can try again.", false))),
-            () => DataPipeline.OpenProlificCompletion(run.completion_code), () => back = true);
+            () => back = true);
         yield return new WaitUntil(() => back);
         Destroy(screen.gameObject);
     }

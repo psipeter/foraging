@@ -70,6 +70,7 @@ public class SelectionBreak : MonoBehaviour
 
     private bool Dense => _pool != null && _pool.layout == "grid";
     private bool TimesMode => _config.SelectionTimes.Length > 0;
+    private bool Minigame => _config.SelectionStyle == "minigame";
 
     private SessionConfig _config;
     private WorldData _world;
@@ -99,6 +100,7 @@ public class SelectionBreak : MonoBehaviour
     private GameObject _stageCamera;
     private int _mainCullingMask;
     private SelectionDisc _disc;
+    private SelectionStage _stage;                      // the minigame's stage (selectionStyle "minigame"), made at the first break
     private float _stageCentreZ;                       // the stage's middle ahead of the player (the pool's z), set by BuildDisc
     private int _tile = -1;
     private int _switches;                  // qualifying leavings since the last break (the every-N rule)
@@ -123,6 +125,10 @@ public class SelectionBreak : MonoBehaviour
     private readonly Dictionary<int, float> _firstStart = new Dictionary<int, float>();
     private readonly Dictionary<int, Tree> _setTrees = new Dictionary<int, Tree>();
     private int _setSize;
+    private bool _checkOverdue;         // a resumed session: selections whose time is long past were skipped while the participant was away (see CatchUp)
+    private bool _confirmed;                // the minigame: [Space] was pressed with every pick made
+    private float _confirmTime = -1f;
+    private GameObject _confirmHint;        // the minigame's "Press [Space] to confirm" line
 
     // The break component for a session, or null when it has none (no breaks configured, no tiles in the world, no pool file).
     public static SelectionBreak Create(SessionConfig config, WorldData world, TreeGenerator treeGenerator, PlayerController player, CameraController camera,
@@ -175,6 +181,7 @@ public class SelectionBreak : MonoBehaviour
             // shown again), and a break the data stopped inside is played again from its first unscored set (the participant's picks in the interrupted set are not kept).
             ResumeReply r = ResumeInfo.Pending;
             selectionBreak._breakNumber = r.breaks;
+            selectionBreak._checkOverdue = r.open_break == 0;
             selectionBreak._poolIndex = r.sets_next;
             selectionBreak._setCounter = r.sets_next;
             int[] schedule = config.SelectionLeavings;
@@ -223,6 +230,21 @@ public class SelectionBreak : MonoBehaviour
     private void OnDestroy()
     {
         TearDownStage();
+        if (_stage != null)
+        {
+            if (SelectionStage.Showing && _sun != null)
+            {
+                _sun.SetStageLighting(false, Color.clear);
+            }
+
+            Destroy(_stage.gameObject);
+        }
+
+        if (_harvest != null)
+        {
+            _harvest.SetSuspended(false);
+        }
+
         Active = false;
         if (_sun != null)
         {
@@ -253,13 +275,16 @@ public class SelectionBreak : MonoBehaviour
         if (!_prepared)
         {
             _prepared = true;
-            Tree[] trees = FindObjectsByType<Tree>(FindObjectsSortMode.None);
-            if (trees.Length > 0)
+            if (!Minigame)
             {
-                trees[0].PrepareGray();                // makes the desaturated canopy textures now, not in the first break
-            }
+                Tree[] trees = FindObjectsByType<Tree>(FindObjectsSortMode.None);
+                if (trees.Length > 0)
+                {
+                    trees[0].PrepareGray();            // makes the desaturated canopy textures now, not in the first break
+                }
 
-            EnsureStageCamera();
+                EnsureStageCamera();
+            }
         }
 
         if (TimesMode)
@@ -305,12 +330,91 @@ public class SelectionBreak : MonoBehaviour
         }
     }
 
+    // The participant was away for `away` seconds (AwayCatchUp), with the session clock at `elapsed` foraging seconds and no selection running: plays the time through and returns how many
+    // foraging seconds of it the session clock advances. A selection that falls due in it takes `selectionMaxWait + selectionSeconds` of the away time (the clock is held meanwhile): when all of that
+    // had passed the selection was missed entirely and is skipped (its number is in `skipped`, the pool does not move on, nothing is shown); one that was only partly missed is not skipped: it begins
+    // when the participant is back. Does not end the session itself: the caller adds the seconds to the clock, which ends it at the duration.
+    public float CatchUp(float away, float elapsed, List<int> skipped)
+    {
+        float duration = _config.SessionDuration;
+        float clock = elapsed, wall = away;
+        float window = _config.SelectionMaxWait + _config.SelectionSeconds;
+        float[] times = _config.SelectionTimes;
+        while (wall > 0f && clock < duration)
+        {
+            if (!TimesMode || _breakNumber >= times.Length)
+            {
+                clock = Mathf.Min(clock + wall, duration);
+                break;
+            }
+
+            float next = _due ? clock : Mathf.Max(times[_breakNumber], clock);
+            if (wall <= next - clock)
+            {
+                clock += wall;
+                break;
+            }
+
+            wall -= next - clock;
+            clock = next;
+            if (wall < window)
+            {
+                break;                                   // only partly missed: it begins on the participant's return
+            }
+
+            _breakNumber++;                              // missed entirely
+            skipped.Add(_breakNumber);
+            _due = false;
+            _dueAt = -1f;
+            wall -= window;
+        }
+
+        return Mathf.Min(clock, duration) - elapsed;
+    }
+
+    // The participant was away during a selection: its countdown has used the time (the set ends at once if it was up).
+    public void FastForward(float away)
+    {
+        if (_setLive)
+        {
+            _setClock += away;
+        }
+    }
+
+    // The log of selections skipped (their numbers): the schedule's `rank_due` as for any selection and `rank_skipped`, no break.
+    public void LogSkipped(List<int> numbers)
+    {
+        float[] times = _config.SelectionTimes;
+        foreach (int n in numbers)
+        {
+            if (_log != null && n >= 1 && n <= times.Length)
+            {
+                _log.LogEvent("rank_due", payload: Json.Obj(("n", n), ("scheduled", times[n - 1]), ("elapsed", times[n - 1]), ("skipped", true)));
+                _log.LogEvent("rank_skipped", payload: Json.Obj(("n", n), ("scheduled", times[n - 1])));
+            }
+        }
+    }
+
     // The fixed schedule (SessionConfig.selectionTimes): the next selection becomes due when the session's elapsed seconds (the clock is held in a selection) reach its time, and starts at the next moment
     // no harvest bout is under way; a bout that outlasts selectionMaxWait is cancelled. scripts/replay.py and validate_run.py mirror this.
     private void TickSchedule()
     {
         float elapsed = _config.SessionDuration - _sun.SessionTimeRemaining;
         float[] times = _config.SelectionTimes;
+        if (_checkOverdue)
+        {
+            // After a resume: a selection whose time passed more than the wait ago and that was never begun is one the participant's time away skipped (the server counts only the breaks begun).
+            _checkOverdue = false;
+            var overdue = new List<int>();
+            while (_breakNumber < times.Length && !_due && elapsed > times[_breakNumber] + _config.SelectionMaxWait + 1f)
+            {
+                _breakNumber++;
+                overdue.Add(_breakNumber);
+            }
+
+            LogSkipped(overdue);
+        }
+
         if (!_due && _breakNumber < times.Length && elapsed >= times[_breakNumber])
         {
             _due = true;
@@ -365,36 +469,43 @@ public class SelectionBreak : MonoBehaviour
             _log.LogEvent("rank_break_start", payload: Json.Obj(("break", _breakNumber), ("switches", _switches), ("tile", _tile), ("pool_index", _poolIndex), ("sets", _config.SelectionSets), ("leaving", _leavings), ("resumed", again)));
         }
 
-        // The world's bushes stay where they are but go grey, and none can be aimed at meanwhile.
-        _real = FindObjectsByType<Tree>(FindObjectsSortMode.None);
-        _realHarvested = new bool[_real.Length];
-        for (int i = 0; i < _real.Length; i++)
+        if (Minigame)
         {
-            _realHarvested[i] = _real[i].isHarvested;
-            _real[i].isHarvested = true;
+            yield return RunMinigame(firstSet);
         }
-
-        yield return GrayFade(_real, 0f, 1f);                 // the world's bushes fade to grayscale over the gray-fade seconds, then the stage grows
-
-        for (int s = firstSet; s < _config.SelectionSets; s++)
+        else
         {
-            PoolSet set = _pool.sets[_poolIndex % _pool.sets.Length];
-            yield return RunSet(set, s, s == _config.SelectionSets - 1);
-            _poolIndex++;
-        }
-
-        _player.SetStationary(false);
-
-        while (_removingSet || _ungraying)
-        {
-            yield return null;
-        }
-
-        for (int i = 0; i < _real.Length; i++)
-        {
-            if (_real[i] != null)
+            // The world's bushes stay where they are but go grey, and none can be aimed at meanwhile.
+            _real = FindObjectsByType<Tree>(FindObjectsSortMode.None);
+            _realHarvested = new bool[_real.Length];
+            for (int i = 0; i < _real.Length; i++)
             {
-                _real[i].isHarvested = _realHarvested[i];
+                _realHarvested[i] = _real[i].isHarvested;
+                _real[i].isHarvested = true;
+            }
+
+            yield return GrayFade(_real, 0f, 1f);                 // the world's bushes fade to grayscale over the gray-fade seconds, then the stage grows
+
+            for (int s = firstSet; s < _config.SelectionSets; s++)
+            {
+                PoolSet set = _pool.sets[_poolIndex % _pool.sets.Length];
+                yield return RunSet(set, s, s == _config.SelectionSets - 1);
+                _poolIndex++;
+            }
+
+            _player.SetStationary(false);
+
+            while (_removingSet || _ungraying)
+            {
+                yield return null;
+            }
+
+            for (int i = 0; i < _real.Length; i++)
+            {
+                if (_real[i] != null)
+                {
+                    _real[i].isHarvested = _realHarvested[i];
+                }
             }
         }
 
@@ -420,6 +531,207 @@ public class SelectionBreak : MonoBehaviour
         _due = false;
         _dueAt = -1f;
         _running = false;
+    }
+
+    // The minigame (selectionStyle "minigame"): the screen fades to black, the stage replaces the world's view, each set is played by clicking, the screen fades to black and the world returns.
+    // Nothing of the world is touched (it is only not drawn); the player's camera does not turn meanwhile.
+    private IEnumerator RunMinigame(int firstSet)
+    {
+        if (_stage == null)
+        {
+            _stage = SelectionStage.Create(_config, _camera.PlayerCamera, _harvestUI.GetComponent<Canvas>(), _treeGenerator.Terrain != null ? _treeGenerator.Terrain.MaterialInstance : null);
+            _stage.OnPick += HandleStagePick;
+            _stage.OnUnpick += HandleStageUnpick;
+            _stage.OnConfirm += HandleStageConfirm;
+        }
+
+        float black = _config.SelectionBlackSeconds;
+        _player.SetFrozen(true);
+        _harvest.SetSuspended(true);
+        yield return _stage.FadeBlack(1f, black);
+        _sun.SetStageLighting(true, _config.SelectionAmbient);
+        _stage.Show(true);
+        for (int s = firstSet; s < _config.SelectionSets; s++)
+        {
+            PoolSet set = _pool.sets[_poolIndex % _pool.sets.Length];
+            yield return RunStageSet(set, s);
+            _poolIndex++;
+        }
+
+        _stage.Show(false);
+        _sun.SetStageLighting(false, Color.clear);
+        _harvest.SetSuspended(false);
+        _player.SetFrozen(false);
+        yield return null;
+        yield return _stage.FadeBlack(0f, black);
+    }
+
+    // One set on the stage: the bushes are built under the black cover, the cover fades, the countdown runs until the picks are made or the seconds are used, the set is scored (hidden) and logged,
+    // and the cover returns. The pool's lattice is centred on the stage's origin; the near row is at the bottom of the screen.
+    private IEnumerator RunStageSet(PoolSet set, int indexInBreak)
+    {
+        _setTrees.Clear();
+        _setSize = set.bushes.Length;
+        _pickTarget = Dense ? Mathf.Clamp(_pool.pickCount > 0 ? _pool.pickCount : 5, 1, _setSize) : _setSize;
+        float minX = float.MaxValue, maxX = float.MinValue, minZ = float.MaxValue, maxZ = float.MinValue;
+        foreach (PoolBush b in set.bushes)
+        {
+            float x = _pool.treePos[2 * b.id], z = _pool.treePos[2 * b.id + 1];
+            minX = Mathf.Min(minX, x);
+            maxX = Mathf.Max(maxX, x);
+            minZ = Mathf.Min(minZ, z);
+            maxZ = Mathf.Max(maxZ, z);
+        }
+
+        Vector3 origin = SelectionStage.Origin;
+        var created = new List<Tree>();
+        var table = new List<string>();
+        foreach (PoolBush b in set.bushes)
+        {
+            float x = origin.x + _pool.treePos[2 * b.id] - (minX + maxX) / 2f, z = origin.z + _pool.treePos[2 * b.id + 1] - (minZ + maxZ) / 2f;
+            var attributes = new TreeAttributes { shape = b.shape, color = b.color, moisture = b.moisture };
+            Tree tree = _treeGenerator.CreateTree(_world.TreeCount + b.id, x, z, attributes, new int[Mathf.Max(_pool.fruitCount, 1)], origin.y);
+            if (tree == null)
+            {
+                continue;
+            }
+
+            TreeGenerator.SetLayerRecursively(tree.gameObject, StageLayer);
+            foreach (Renderer stageRenderer in tree.GetComponentsInChildren<Renderer>())
+            {
+                stageRenderer.receiveShadows = false;
+            }
+
+            tree.isHarvested = true;               // never harvested; the stage marks it
+            _setTrees[b.id] = tree;
+            created.Add(tree);
+            Vector3 at = tree.transform.position;
+            table.Add(Json.Obj(("id", _world.TreeCount + b.id), ("x", (double)at.x), ("z", (double)at.z), ("radius", (double)tree.CanopyRadius), ("shape", (double)b.shape), ("y", (double)at.y)));
+        }
+
+        int ground = new System.Random(_config.WorldSeed * 31 + _breakNumber * 7 + indexInBreak).Next(3);        // arid, grassland or swamp, seeded: the same for every participant of a session
+        _stage.SetGround(ground);
+        _harvest.RefreshTrees();
+        if (_log != null)
+        {
+            _log.LogEvent("rank_set", payload: Json.Obj(("break", _breakNumber), ("set", set.index), ("fruits", Mathf.Max(_pool.fruitCount, 1)), ("bushes", new Json.Raw("[" + string.Join(",", table) + "]")),
+                ("stage", true), ("minigame", true), ("ground", ground)));
+        }
+
+        ShowHud();
+        yield return null;
+        yield return _stage.FadeBlack(0f, _config.SelectionBlackSeconds);
+        OnSetReady?.Invoke(indexInBreak);
+        _picks.Clear();
+        _pickTimes.Clear();
+        _firstStart.Clear();
+        _firstHarvestTime = -1f;
+        _setClock = 0f;
+        float paused = 0f;
+        bool timedOut = false;
+        SecondsLeft = _config.SelectionSeconds;
+        var ids = new List<string>();
+        foreach (PoolBush b in set.bushes)
+        {
+            ids.Add((_world.TreeCount + b.id).ToString());
+        }
+
+        if (_log != null)
+        {
+            _log.LogEvent("rank_set_start", payload: Json.Obj(("order", indexInBreak), ("set", set.index), ("break", _breakNumber), ("bushes", new Json.Raw("[" + string.Join(",", ids) + "]"))));
+            _log.LogEvent("rank_go", payload: Json.Obj(("break", _breakNumber)));
+        }
+
+        _setLive = true;
+        _confirmed = false;
+        _confirmTime = -1f;
+        _stage.BeginPicking(created, _pickTarget);
+        while (!_confirmed)
+        {
+            yield return null;
+            if (Time.timeScale <= 0f)
+            {
+                paused += Time.unscaledDeltaTime;          // held still (mouse released, upload, ...): the set's clock stops
+                continue;
+            }
+
+            _setClock += Time.deltaTime;
+            SecondsLeft = Mathf.Max(0f, _config.SelectionSeconds - _setClock);
+            if (_setClock >= _config.SelectionSeconds)
+            {
+                timedOut = true;
+                break;
+            }
+        }
+
+        _setLive = false;
+        _stage.EndPicking();
+        FinishSet(set, indexInBreak, timedOut, paused);
+        yield return new WaitForSecondsRealtime(_config.SelectionBlackSeconds);          // the last pick stays on screen a moment
+        FadeHud(0f);
+        yield return _stage.FadeBlack(1f, _config.SelectionBlackSeconds);
+        foreach (Tree tree in created)
+        {
+            Destroy(tree.gameObject);
+        }
+
+        _stage.ClearMarks();
+        _setTrees.Clear();
+        yield return null;
+        _harvest.RefreshTrees();
+    }
+
+    // A click on a picked bush takes the pick back (the later picks keep their order); [Space] with every pick made ends the set.
+    private void HandleStageUnpick(Tree tree)
+    {
+        int index = tree != null ? _picks.IndexOf(tree.treeId) : -1;
+        if (!_setLive || index < 0)
+        {
+            return;
+        }
+
+        _picks.RemoveAt(index);
+        _pickTimes.RemoveAt(index);
+        UpdateCounter();
+        if (_log != null)
+        {
+            _log.LogEvent("rank_unpick", tree.treeId, payload: Json.Obj(("set_time", _setClock), ("break", _breakNumber)));
+        }
+    }
+
+    private void HandleStageConfirm()
+    {
+        if (_setLive && _picks.Count == _pickTarget)
+        {
+            _confirmed = true;
+            _confirmTime = _setClock;
+            if (_log != null)
+            {
+                _log.LogEvent("rank_confirm", payload: Json.Obj(("set_time", _setClock), ("break", _breakNumber)));
+            }
+        }
+    }
+
+    // "Selected n / k", and in the minigame the line that says [Space] confirms once all k are picked.
+    private void UpdateCounter()
+    {
+        if (_counterText != null)
+        {
+            _counterText.text = $"{_picks.Count} / {_pickTarget}";
+        }
+
+        if (_confirmHint != null)
+        {
+            _confirmHint.SetActive(Minigame && _picks.Count == _pickTarget);
+        }
+    }
+
+    private void HandleStagePick(Tree tree)
+    {
+        if (_setLive && tree != null && _setTrees.ContainsValue(tree) && !_picks.Contains(tree.treeId))
+        {
+            RegisterPick(tree);
+        }
     }
 
     // One set: the bushes grow in front of the player, the countdown runs until the picks are made or the seconds are used, the set is scored (hidden)
@@ -651,7 +963,8 @@ public class SelectionBreak : MonoBehaviour
 
         _log.LogEvent("rank_set_end", payload: Json.Obj(("picked", new Json.Raw("[" + string.Join(",", _picks) + "]")), ("pick_times", new Json.Raw("[" + string.Join(",", times) + "]")),
             ("correct_pairs", correct), ("total_pairs", total), ("first_harvest_time", _firstHarvestTime < 0f ? null : (object)_firstHarvestTime), ("timed_out", timedOut ? 1 : 0),
-            ("paused_seconds", paused), ("points", points), ("break", _breakNumber), ("score", Dense ? (object)score : null), ("paid", Dense ? (object)(paid ? 1 : 0) : null)));
+            ("paused_seconds", paused), ("points", points), ("break", _breakNumber), ("score", Dense ? (object)score : null), ("paid", Dense ? (object)(paid ? 1 : 0) : null),
+            ("confirm_time", Minigame && !timedOut ? (object)_confirmTime : null)));
 
         var objects = new List<string>();
         foreach (PoolBush b in set.bushes)
@@ -663,7 +976,7 @@ public class SelectionBreak : MonoBehaviour
                 index >= 0 ? _pickTimes[index] : -1f, tree != null ? tree.FruitCount - tree.FruitsRemaining : 0));
         }
 
-        float response = timedOut ? _config.SelectionSeconds : (_pickTimes.Count > 0 ? _pickTimes[_pickTimes.Count - 1] : 0f);
+        float response = timedOut ? _config.SelectionSeconds : (Minigame ? _confirmTime : (_pickTimes.Count > 0 ? _pickTimes[_pickTimes.Count - 1] : 0f));
         Vector3 p = _player.transform.position;
         _log.LogSet(SelectionSets.RowCells(_setCounter++, set.index, p.x, p.z, timedOut, response, _firstHarvestTime, points, paused, _setSize, correct, total, objects));
     }
@@ -689,6 +1002,12 @@ public class SelectionBreak : MonoBehaviour
             return;
         }
 
+        RegisterPick(tree);
+    }
+
+    // A pick (a bush whose harvest finished, or a click in the minigame) is the next one: its rank, its time, the counter and the log.
+    private void RegisterPick(Tree tree)
+    {
         _picks.Add(tree.treeId);
         _pickTimes.Add(_setClock);
         if (!Dense)
@@ -696,11 +1015,7 @@ public class SelectionBreak : MonoBehaviour
             tree.SetRank(_picks.Count);                   // (the dense design marks nothing above a picked bush: the HUD counts the picks)
         }
 
-        if (_counterText != null)
-        {
-            _counterText.text = $"Selected {_picks.Count} / {_pickTarget}";
-        }
-
+        UpdateCounter();
         if (_log != null)
         {
             _log.LogEvent("rank_pick", tree.treeId, payload: Json.Obj(("rank", _picks.Count), ("set_time", _setClock), ("break", _breakNumber)));
@@ -890,10 +1205,23 @@ public class SelectionBreak : MonoBehaviour
             Color plate = new Color(0.06f, 0.067f, 0.09f, 0.55f);
             TextMeshProUGUI banner = UiStyle.Label(_hud.transform, "Banner", _config.SelectionText, 32f, TextAlignmentOptions.Center, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), Color.white);
             UiStyle.HudPlate(banner, new Vector2(0f, -64f), new Vector2(1100f, 64f), 32f, plate, "BannerPlate");
-            _counterText = Dense ? UiStyle.Label(_hud.transform, "Counter", "", 40f, TextAlignmentOptions.Center, new Vector2(1f, 1f), new Vector2(1f, 1f), Color.white) : null;
+            _counterText = Dense ? UiStyle.Label(_hud.transform, "Counter", "", 46f, TextAlignmentOptions.Center, new Vector2(1f, 1f), new Vector2(1f, 1f), Color.white) : null;
             if (_counterText != null)
             {
-                UiStyle.HudPlate(_counterText, new Vector2(-(64f + 140f), -(44f + 34f + 76f)), new Vector2(280f, 64f), 40f, plate, "CounterPlate");
+                UiStyle.HudPlate(_counterText, new Vector2(-(64f + 130f), -(44f + 34f + 76f)), new Vector2(260f, 68f), 46f, plate, "CounterPlate");        // the score pill's size
+            }
+
+            if (Minigame)
+            {
+                _confirmHint = new GameObject("ConfirmHint", typeof(RectTransform));
+                _confirmHint.transform.SetParent(_hud.transform, false);
+                var confirmRect = _confirmHint.GetComponent<RectTransform>();
+                confirmRect.anchorMin = Vector2.zero;
+                confirmRect.anchorMax = Vector2.one;
+                confirmRect.offsetMin = Vector2.zero;
+                confirmRect.offsetMax = Vector2.zero;
+                TextMeshProUGUI confirm = UiStyle.Label(_confirmHint.transform, "Confirm", UiStyle.Chips("Press [Space] to confirm"), 32f, TextAlignmentOptions.Center, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), Color.white);
+                UiStyle.HudPlate(confirm, new Vector2(0f, 90f), new Vector2(620f, 64f), 32f, plate, "ConfirmPlate");
             }
 
             _clockText = UiStyle.Label(_hud.transform, "Countdown", "", 46f, TextAlignmentOptions.Center, new Vector2(0f, 1f), new Vector2(0f, 1f), Color.white);
@@ -901,10 +1229,7 @@ public class SelectionBreak : MonoBehaviour
         }
 
         SecondsLeft = _config.SelectionSeconds;
-        if (_counterText != null)
-        {
-            _counterText.text = $"Selected 0 / {_pickTarget}";
-        }
+        UpdateCounter();
 
         RefreshClock();
         _hudGroup.alpha = 0f;

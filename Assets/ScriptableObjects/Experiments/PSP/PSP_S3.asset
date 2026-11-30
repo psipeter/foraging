@@ -28,7 +28,7 @@ MonoBehaviour:
   selectionFruitSeconds: 0.05
   selectionLastSeconds: 10
   selectionMinBushes: 1
-  selectionText: Select the 5 most valuable bushes. 100 points available.
+  selectionText: Click the 5 most valuable bushes.
   selectionSetSize: 5
   selectionArcSpan: 84
   selectionDistance: 16
@@ -66,12 +66,27 @@ MonoBehaviour:
   selectionStageTilt: 90
   selectionStageMargin: 5.5
   selectionStageWorldGray: 0.6
+  selectionStyle: minigame
+  selectionCameraPitch: 40
+  selectionCameraDistance: 46
+  selectionCameraFov: 40
+  selectionCameraShift: 5
+  selectionMarker: ring
+  selectionRingColor: {r: 1, g: 1, b: 1, a: 1}
+  selectionGroundColor: {r: 0.36, g: 0.55, b: 0.24, a: 1}
+  selectionLightIntensity: 1.1
+  selectionAmbient: {r: 0.5, g: 0.52, b: 0.56, a: 1}
+  selectionCursorSpeed: 1
+  selectionPickScale: 1.2
+  selectionBlackSeconds: 0.5
   instructionsFile: Experiments/PSP/instructions_S3.txt
   sessionLabel: 
   hintsFile: 
   scoreCaptionForaging: 
   scoreCaptionSelection: 
   scoreNote: 
+  allowPause: 0
+  awayThresholdSeconds: 5
   controlsReminder: 
   controlsReminderOpacity: 0.35
   rewardFunction:

@@ -45,11 +45,45 @@ public class SunController : MonoBehaviour
     // While held the session clock does not advance (a selection break): the timer, the sun and the end of the session wait.
     public bool ClockHeld { get; set; }
 
+    // True while the selection minigame (SelectionStage) lights its own scene: the sun, the ambient and the exposure are left alone, so every selection looks the same.
+    public bool LightingHeld { get; private set; }
+
+    public void SetStageLighting(bool on, Color ambient)
+    {
+        LightingHeld = on;
+        if (sunLight != null)
+        {
+            sunLight.enabled = !on;
+        }
+
+        if (on)
+        {
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight = ambient;
+            Shader.SetGlobalFloat("_FruitExposureComp", 1f);
+            if (_colorAdjustments != null)
+            {
+                _colorAdjustments.postExposure.value = 0f;
+            }
+        }
+        else
+        {
+            _lastEnvironmentElevation = float.NaN;        // the next frame rebuilds the ambient from the sky and sets the exposure again
+            _lastPostExposure = float.NaN;
+        }
+    }
+
     public static event Action OnSessionEnd;
 
     public float SessionTimeRemaining => Mathf.Max(0f, SessionDuration - sessionTime);
 
     // Continuing an interrupted session: the clock (and so the sun) picks up where the data says it stopped.
+    // The session clock moved on by `seconds` (AwayCatchUp: the participant was away); not past the end.
+    public void AddSessionTime(float seconds)
+    {
+        sessionTime = Mathf.Clamp(sessionTime + seconds, 0f, SessionDuration);
+    }
+
     public void SetSessionTime(float seconds)
     {
         sessionTime = Mathf.Max(0f, seconds);
@@ -119,6 +153,11 @@ public class SunController : MonoBehaviour
         if (!ClockHeld)
         {
             sessionTime += Time.deltaTime;
+        }
+
+        if (LightingHeld)
+        {
+            return;
         }
 
         // The sun follows a real solar path from sunStartElevation in the morning to

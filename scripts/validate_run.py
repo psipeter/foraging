@@ -442,8 +442,9 @@ def _scheduled_breaks(ctx, breaks, times, start_payload, number, resumed):
             if p.get("n", 0) <= len(times) and abs(float(p.get("scheduled", -1)) - times[p["n"] - 1]) > 1e-6:
                 problems.append(f"rank_due {p['n']} says scheduled {p.get('scheduled')}, the schedule says {times[p['n'] - 1]:g}")
     duration = cfg.get("sessionDuration")
-    if ctx.completed and duration is not None and not resumed and not ctx.reduced and len(breaks) != len([x for x in times if x <= duration - 1.0]):
-        problems.append(f"{len(breaks)} breaks for the schedule {times} in a session of {duration:g} s")
+    skipped = len(_of(ctx, "rank_skipped"))          # selections missed entirely while the participant was away (AwayCatchUp): due, not played
+    if ctx.completed and duration is not None and not resumed and not ctx.reduced and len(breaks) + skipped != len([x for x in times if x <= duration - 1.0]):
+        problems.append(f"{len(breaks)} breaks and {skipped} skipped for the schedule {times} in a session of {duration:g} s")
     return [Result("scheduled breaks", FAIL if problems else PASS, "; ".join(problems) or f"{len(breaks)} breaks at or after {times[:len(breaks)]}")]
 
 

@@ -22,7 +22,7 @@ FEEDBACK_FIELDS = {"rewardFeedbackMax": REWARD_SCALE, "pitchSemitoneRange": 12.0
 CROSSHAIR_RING_DEG = 3.5            # the harvest ring the crosshair becomes on a bush (SessionConfig.crosshairRingSizeDeg)
 CROSSHAIR_RADIUS = 7.0              # the hidden hit circle of the crosshair (degrees; SessionConfig.crosshairRadius)
 # the older selection design (a set of bushes on an arc after patch leavings, ordered-pair points; `selectionEvery` 1, `selectionBonusPerPair`, ...): kept in SELECTION_FIELDS for the template FOR_S1 only; docs/RETIRE_ARC_DESIGN.md
-SELECTION_TEXT = "Select the 5 most valuable bushes. 100 points available."           # the banner of a selection (a "selection" to participants), pilots and tutorial
+SELECTION_TEXT = "Click the 5 most valuable bushes."           # the banner of a selection (a "selection" to participants), pilots and tutorial
 SELECTION_FIELDS = {"selectionEvery": 1, "selectionLeavings.Array.size": 0, "selectionMinBushes": 1, "selectionSets": 1, "selectionSeconds": 20.0, "selectionCooldown": 0.0, "selectionPoolSets": 30, "selectionSettleDepth": 0.0, "selectionBonusPerPair": 4.0, "selectionPointsMode": "pair_mean_value", "selectionCrosshairRadius": 1.0, "selectionStageDrop": 3.0, "selectionStageMargin": 4.0, "selectionStageWorldGray": 0.6, "selectionText": SELECTION_TEXT}
 
 
@@ -32,11 +32,14 @@ SELECTION_TIMES = (30.0, 60.0, 90.0, 120.0, 150.0)
 DENSE_SELECTION_FIELDS = {"selectionDesign": "dense", "selectionTimes.Array.size": len(SELECTION_TIMES), **{f"selectionTimes.Array.data[{i}]": t for i, t in enumerate(SELECTION_TIMES)},
                         "selectionMaxWait": 10.0, "selectionSeconds": 45.0, "selectionPoolSets": len(SELECTION_TIMES), "selectionPicks": 5, "selectionGridSpacing": 7.0, "selectionGridDistance": 28.0, "selectionStageTilt": 90.0, "selectionStageDrop": -5.1,
                         "selectionGridPreset": "balanced", "selectionTopKPoints": 100.0, "selectionPaid": "all",
-                        "selectionPointsMode": "top_k", "selectionStageMargin": 5.5, "selectionText": SELECTION_TEXT}
+                        "selectionPointsMode": "top_k", "selectionStageMargin": 5.5, "selectionText": SELECTION_TEXT, "selectionStyle": "minigame", "selectionCameraPitch": 40.0, "selectionCameraDistance": 46.0, "selectionCameraShift": 5.0, "selectionMarker": "ring"}
+
+
+ALLOW_PAUSE = False        # PI, 2026-11-30: no pause is offered (no tutorial pause hint, no Escape in the controls reminder, a tutorial 30 s shorter); `SessionConfig.allowPause`
 
 
 def _fields(extra, seed, valuemap=VALUE_MAP):
-    return {"worldSeed": seed, "layout": "tiles", "assignment": "tiles", "tileArrangement": "random", **{**TILE_FIELDS, **extra}, "terrainMaxElevation": 9.0, "shapeVaries": True, "colorVaries": True, "moistureVaries": True,
+    return {"allowPause": ALLOW_PAUSE, "worldSeed": seed, "layout": "tiles", "assignment": "tiles", "tileArrangement": "random", **{**TILE_FIELDS, **extra}, "terrainMaxElevation": 9.0, "shapeVaries": True, "colorVaries": True, "moistureVaries": True,
             **valuemap.fields()}
 
 

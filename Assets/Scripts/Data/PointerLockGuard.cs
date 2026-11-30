@@ -35,11 +35,25 @@ public class PointerLockGuard : MonoBehaviour
     // fails with a SecurityError, which Unity would surface as an error pop-up. Clicks in that window are ignored.
     private const float RelockCooldownSeconds = 1.3f;
 
+    // Whether a released mouse pauses the game (SessionConfig.allowPause, set by GameManager). False: the game keeps running behind a warning screen while the mouse is free.
+    public static bool PauseOnRelease { get; set; } = true;
+
+    // True while the mouse is not captured and the game keeps running (PauseOnRelease off): look and the selection cursor are off, the warning shows, the logger notes it.
+    public static bool MouseFree { get; private set; }
+
+    // Raised when the capture is back after MouseFree (the participant clicked): AwayCatchUp applies the time they were away.
+    public static event System.Action OnRegained;
+
     // True on the final screen, where the participant types and clicks: the mouse is released and not captured again.
     public static bool Suspended { get; set; }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void Reset() => Suspended = false;
+    private static void Reset()
+    {
+        Suspended = false;
+        PauseOnRelease = true;
+        MouseFree = false;
+    }
 
     private InstructionsScreen _screen;               // "Paused": the same screen as the instruction pages and hints
     private bool _screenShown;
@@ -88,6 +102,7 @@ public class PointerLockGuard : MonoBehaviour
             SetScreen(false);
             PauseGate.Pointer = false;
             AudioListener.pause = false;
+            MouseFree = false;
             Cursor.visible = true;
             Cursor.lockState = CursorLockMode.None;
             return;
@@ -100,11 +115,20 @@ public class PointerLockGuard : MonoBehaviour
         }
 
         _wasHeld = held;
-        bool paused = !held && Time.unscaledTime > _graceUntil;
-        SetScreen(paused);
+        bool lost = !held && Time.unscaledTime > _graceUntil;
+        bool paused = lost && PauseOnRelease;
+        bool free = lost && !PauseOnRelease;
+        if (MouseFree && !free)
+        {
+            MouseFree = false;
+            OnRegained?.Invoke();
+        }
+
+        MouseFree = free;
+        SetScreen(lost);
         PauseGate.Pointer = paused;
         AudioListener.pause = paused;
-        Cursor.visible = paused;
+        Cursor.visible = lost;
         if (!held && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame &&
             Time.unscaledTime - _unlockedAt >= RelockCooldownSeconds)
         {
@@ -123,7 +147,11 @@ public class PointerLockGuard : MonoBehaviour
         }
 
         _screenShown = shown;
-        if (shown)
+        if (shown && !PauseOnRelease)
+        {
+            _screen.Show(GameManager.SessionCount > 0 ? GameManager.PartLabel : "", "", "You have disconnected the mouse. Click to return to the game.\nWarning! The game is not paused, and the clock is still running.", "");
+        }
+        else if (shown)
         {
             _screen.Show(GameManager.SessionCount > 0 ? GameManager.PartLabel : "", "Paused", "", "[Click] to continue");
         }

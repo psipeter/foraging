@@ -7,7 +7,7 @@ using UnityEngine.UI;
 
 // The experiment menu, shown by the Boot scene after the login and again whenever the participant comes back from an experiment: one row per
 // experiment on one line: its name, its length (sessions and minutes, or the progress and the time left), its prerequisite (the experiments to finish first) and a button
-// (Start, Continue, or View code for a finished one); the ones whose prerequisites are not finished are locked. Near the bottom of the screen, a button opens
+// (Start, Continue, or View for a finished one); the ones whose prerequisites are not finished are locked. Near the bottom of the screen, a button opens
 // the consent form again: it ends the menu with a ChosenCode that is not an experiment (ConsentCode) and the caller shows the page and the menu again.
 // A reduced run (RunModes) shows its own lengths.
 // Built at runtime like the other overlays. Without a data server (the Editor, a lab build) every experiment of the catalog is offered.
@@ -30,11 +30,13 @@ public class MenuScreen : MonoBehaviour
     private const int MaxRows = 6;
 
     public const string ConsentCode = "@consent";
+    public const string ContinueCode = "@continue";      // the strip's Continue (the completion code was entered on Prolific)
+    public const string CashOutCode = "@cashout";        // the Cash out button or step 5
 
     public string ChosenCode { get; private set; }
     public bool Done => ChosenCode != null;
 
-    public static MenuScreen Show(IList<Row> rows, string header, string footer, bool consentLink = false)
+    public static MenuScreen Show(IList<Row> rows, string header, string footer, bool consentLink = false, MenuFlow flow = null)
     {
         Canvas canvas = UiStyle.Canvas("MenuScreen", null, 6000);
         canvas.gameObject.AddComponent<GraphicRaycaster>();
@@ -44,7 +46,7 @@ public class MenuScreen : MonoBehaviour
         }
 
         var screen = canvas.gameObject.AddComponent<MenuScreen>();
-        screen.Build(rows, header, footer, consentLink);
+        screen.Build(rows, header, footer, consentLink, flow);
         return screen;
     }
 
@@ -86,7 +88,7 @@ public class MenuScreen : MonoBehaviour
     }
 
     // The rows for a logged-in participant: the server's experiments in its order, each with the standing it reported.
-    public static List<Row> OnlineRows(IReadOnlyList<ExperimentStanding> standings, ExperimentCatalog catalog)
+    public static List<Row> OnlineRows(IReadOnlyList<ExperimentStanding> standings, ExperimentCatalog catalog, MenuFlow flow = null)
     {
         var rows = new List<Row>();
         foreach (ExperimentStanding s in standings)
@@ -98,8 +100,8 @@ public class MenuScreen : MonoBehaviour
             switch (s.status)
             {
                 case "finished":
-                    row.Action = config != null && !config.CountsTowardTotal ? "Done" : "View code";             // a practice experiment has no code to view
-                    row.Enabled = row.Action == "View code";
+                    row.Action = config != null && !config.CountsTowardTotal ? "Done" : "View";             // a practice experiment has nothing to view
+                    row.Enabled = row.Action == "View";
                     row.Detail = "Completed";
                     row.Progress = 1f;
                     row.PillStyle = 1;
@@ -138,6 +140,14 @@ public class MenuScreen : MonoBehaviour
             {
                 row.Detail = "Not available in this version of the game";
                 row.Enabled = false;
+            }
+
+            // between entering the code on Prolific and pressing Continue, and after the cash-out, no study can be started or continued
+            bool closed = flow != null && (flow.Current == MenuFlow.State.SubmitCode || flow.Current == MenuFlow.State.CashedOut);
+            if (closed && (row.Action == "Start" || row.Action == "Continue"))
+            {
+                row.Enabled = false;
+                row.PillStyle = 2;
             }
 
             rows.Add(row);
@@ -191,13 +201,23 @@ public class MenuScreen : MonoBehaviour
     // The panel's columns (x from the row's centre): the name at the left edge, then the length, the prerequisite, the payment and the actions (the button).
     private const float PanelWidth = 1560f, RowWidth = 1448f, NameX = -542f, NameWidth = 300f, LengthX = -237f, LengthWidth = 250f, RequiresX = 13f, RequiresWidth = 190f, PaymentX = 298f, PaymentWidth = 320f, ButtonX = 583f, ButtonWidth = 190f;
 
-    private void Build(IList<Row> rows, string header, string footer, bool consentLink)
+    private void Build(IList<Row> rows, string header, string footer, bool consentLink, MenuFlow flow)
     {
         UiStyle.Backdrop(transform);
         int n = Mathf.Min(rows.Count, MaxRows);
-        const float rowHeight = 96f, rowGap = 16f, headerHeight = 44f, pad = 48f;
+        // with the pipeline strip above it the table is a little more compact
+        float rowHeight = flow != null ? 84f : 96f, rowGap = flow != null ? 12f : 16f, headerHeight = flow != null ? 40f : 44f, pad = flow != null ? 36f : 48f;
         float height = pad * 2f + headerHeight + n * (rowHeight + rowGap) - rowGap;
-        Transform panel = UiStyle.Rounded(transform, "Panel", UiStyle.Glass, 0f, 0f, PanelWidth, height, UiStyle.PanelRadius).transform;
+        float tableY = 0f, titleY = height / 2f + 84f;
+        if (flow != null)
+        {
+            float stripHeight = StripHeight(flow), stripTop = 420f;
+            BuildStrip(flow, stripTop - stripHeight / 2f, stripHeight);
+            tableY = stripTop - stripHeight - 18f - height / 2f;
+            titleY = 478f;
+        }
+
+        Transform panel = UiStyle.Rounded(transform, "Panel", UiStyle.Glass, 0f, tableY, PanelWidth, height, UiStyle.PanelRadius).transform;
         float top = height / 2f - pad;
         Header(panel, "Experiment", NameX, NameWidth, top - headerHeight / 2f);
         Header(panel, "Length", LengthX, LengthWidth, top - headerHeight / 2f);
@@ -211,18 +231,90 @@ public class MenuScreen : MonoBehaviour
             y -= rowHeight + rowGap;
         }
 
-        UiStyle.Text(transform, "Title", MenuTitle, UiStyle.Title, TextAlignmentOptions.Center, 0f, height / 2f + 84f, 1288f, 100f).font = UiStyle.DisplayFont;
+        UiStyle.Text(transform, "Title", MenuTitle, UiStyle.Title, TextAlignmentOptions.Center, 0f, titleY, 1288f, 100f).font = UiStyle.DisplayFont;
 
-        // near the bottom of the screen: the consent form, which the participant may open again
+        // near the bottom of the screen: the consent form, which the participant may open again, and the Cash out button
         float buttonsY = -UiStyle.ReferenceResolution.y / 2f + 130f;
+        float side = PanelWidth / 2f - 130f;
         if (consentLink)
         {
-            UiStyle.Pill(transform, "Consent", "Consent form", 0f, buttonsY, 260f, () => Choose(ConsentCode), true, 64f);
+            UiStyle.Pill(transform, "Consent", "Consent form", flow != null ? -side : 0f, buttonsY, 260f, () => Choose(ConsentCode), true, 64f);
+        }
+
+        if (flow != null)
+        {
+            Button cash = UiStyle.Pill(transform, "CashOut", flow.CashOutCaption, side, buttonsY, 260f, () => Choose(CashOutCode), !flow.CashOutEnabled, 64f);
+            cash.interactable = flow.CashOutEnabled;
+            if (!string.IsNullOrEmpty(flow.CashOutHint))
+            {
+                UiStyle.Text(transform, "CashOutHint", flow.CashOutHint, UiStyle.Small, TextAlignmentOptions.MidlineRight, side - 150f - 380f, buttonsY, 760f, 40f, UiStyle.Muted);
+            }
         }
 
         if (!string.IsNullOrEmpty(footer))
         {
             UiStyle.Text(transform, "Footer", footer, UiStyle.Small, TextAlignmentOptions.Center, 0f, buttonsY + 60f, 1288f, 36f, UiStyle.Muted);
+        }
+    }
+
+    // The strip: nothing under the steps in the first two states, a note in the others, and in the submit state the code with Copy and Continue.
+    private static float StripHeight(MenuFlow flow)
+    {
+        return flow.Note == null ? 96f : flow.Code != null ? 224f : 148f;
+    }
+
+    private void BuildStrip(MenuFlow flow, float centerY, float height)
+    {
+        Transform strip = UiStyle.Rounded(transform, "Strip", UiStyle.Glass, 0f, centerY, PanelWidth, height, UiStyle.PanelRadius).transform;
+        const float stepWidth = 286f, stepGap = 12f, stepHeight = 56f;
+        float stepY = height / 2f - 20f - stepHeight / 2f;
+        for (int i = 0; i < 5; i++)
+        {
+            float x = (i - 2) * (stepWidth + stepGap);
+            int style = flow.Styles[i];
+            Color fill = style == MenuFlow.Now ? UiStyle.Accent : style == MenuFlow.Done ? new Color(UiStyle.Good.r, UiStyle.Good.g, UiStyle.Good.b, 0.22f) : UiStyle.FieldGlass;
+            Color ink = style == MenuFlow.Now ? UiStyle.Panel : style == MenuFlow.Done ? UiStyle.Good : UiStyle.Muted;
+            Image box = UiStyle.Rounded(strip, "Step" + (i + 1), fill, x, stepY, stepWidth, stepHeight, 14f);
+            TextMeshProUGUI label = UiStyle.Text(box.transform, "Label", flow.Steps[i], 24f, TextAlignmentOptions.Center, 0f, 0f, stepWidth - 16f, stepHeight, ink);
+            label.font = UiStyle.BoldFont;
+            label.enableAutoSizing = true;
+            label.fontSizeMin = 16f;
+            label.fontSizeMax = 24f;
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            if (i == 4 && flow.CashOutStep)
+            {
+                // step 5 is a way to the Cash out page for a participant who does not find the button
+                var button = box.gameObject.AddComponent<Button>();
+                button.targetGraphic = box;
+                button.onClick.AddListener(() => Choose(CashOutCode));
+            }
+        }
+
+        if (flow.Note == null)
+        {
+            return;
+        }
+
+        UiStyle.Text(strip, "Note", flow.Note, 26f, TextAlignmentOptions.MidlineLeft, 0f, stepY - stepHeight / 2f - 36f, PanelWidth - 80f, 44f, UiStyle.Ink);
+        if (flow.Code != null)
+        {
+            float rowY = -height / 2f + 20f + 32f;
+            string code = flow.Code;
+            Image codeBox = UiStyle.Rounded(strip, "CodeBox", UiStyle.FieldGlass, -PanelWidth / 2f + 40f + 200f, rowY, 400f, 64f, 16f);
+            TextMeshProUGUI codeText = UiStyle.Text(codeBox.transform, "Code", code, 38f, TextAlignmentOptions.Center, 0f, 0f, 380f, 60f, UiStyle.Ink);
+            codeText.characterSpacing = 3f;
+            codeText.enableAutoSizing = true;
+            codeText.fontSizeMin = 20f;
+            codeText.fontSizeMax = 38f;
+            codeText.textWrappingMode = TextWrappingModes.NoWrap;
+            Button copy = UiStyle.Pill(strip, "Copy", "Copy", -PanelWidth / 2f + 40f + 400f + 20f + 80f, rowY, 160f, null, true, 64f);
+            TextMeshProUGUI copyLabel = copy.GetComponentInChildren<TextMeshProUGUI>();
+            copy.onClick.AddListener(() =>
+            {
+                Clipboard.Copy(code);
+                copyLabel.text = "Copied";
+            });
+            UiStyle.Pill(strip, "Continue", "Continue", -PanelWidth / 2f + 40f + 400f + 20f + 160f + 20f + 100f, rowY, 200f, () => Choose(ContinueCode), false, 64f);
         }
     }
 
@@ -240,7 +332,7 @@ public class MenuScreen : MonoBehaviour
     private void BuildRow(Transform panel, Row row, float y, float height)
     {
         Transform r = UiStyle.Rounded(panel, "Row_" + row.Code, UiStyle.FieldGlass, 0f, y, RowWidth, height, 22f).transform;
-        bool dim = !row.Enabled && row.Action != "View code" && row.Action != "Done";
+        bool dim = !row.Enabled && row.Action != "View" && row.Action != "Done";
         TextMeshProUGUI name = UiStyle.Text(r, "Name", row.Title, 38f, TextAlignmentOptions.MidlineLeft, NameX, 0f, NameWidth, 56f, dim ? UiStyle.Muted : UiStyle.Ink);
         name.font = UiStyle.DisplayFont;
         name.enableAutoSizing = true;                                  // a long title shrinks to its column
@@ -277,7 +369,7 @@ public class MenuScreen : MonoBehaviour
         payment.textWrappingMode = TextWrappingModes.NoWrap;
 
         string code = row.Code;
-        Button button = UiStyle.Pill(r, "Button", row.Action, ButtonX, 0f, ButtonWidth, () => Choose(code), row.Action == "View code" || row.Action == "Done", 64f);
+        Button button = UiStyle.Pill(r, "Button", row.Action, ButtonX, 0f, ButtonWidth, () => Choose(code), row.Action == "View" || row.Action == "Done", 64f);
         button.interactable = row.Enabled;
     }
 }

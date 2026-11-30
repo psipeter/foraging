@@ -34,6 +34,8 @@ Press [Enter] to continue
 Selection
 
 **Select** the most valuable bushes based on what you learned
+**Click** a bush to select or unselect it
+Press [Space] to confirm your choices
 
 Press [Enter] to continue
 
@@ -45,18 +47,10 @@ These **hidden** points are added at the end of the session
 
 Press [Enter] to continue
 
-@time_left 90
+@time_left 60
 Scoring
 
 You have a limited **time** in each session
 Learn and harvest **efficiently** to earn more **points**
 
 Press [Enter] to continue
-
-@time_left 30
-Pausing
-
-You can **pause** the game at any time
-The timer stops while you are paused
-
-Press [Escape] to pause

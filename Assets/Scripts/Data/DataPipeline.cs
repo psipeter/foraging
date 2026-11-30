@@ -24,7 +24,6 @@ public class DataPipeline : MonoBehaviour
     private static DataPipeline _instance;
     private static float _graceSeconds = 4f;
     private const string MenuScene = "Boot";
-    private const string ProlificCompletionUrl = "https://app.prolific.com/submissions/complete?cc=";
 
     private OnlineSettings _settings;
     private BuildInfo _build;
@@ -102,8 +101,8 @@ public class DataPipeline : MonoBehaviour
         return false;
     }
 
-    // The experiment is finished and its data stored: the completion code, the optional feedback box, and the way on: back to the menu, and to Prolific
-    // for a participant who arrived from Prolific (the address carries PROLIFIC_PID).
+    // The experiment is finished and its data stored: the completion code (until the participant has said it was entered on Prolific), the optional feedback box
+    // and the way back to the menu.
     public static void ShowStudyComplete() => Instance.ShowComplete();
 
     private void ShowComplete()
@@ -113,12 +112,12 @@ public class DataPipeline : MonoBehaviour
         _notice = null;
         ExperimentConfig experiment = GameManager.ActiveExperiment;
         bool counts = experiment == null || experiment.CountsTowardTotal;                 // a practice experiment shows no points and no completion code
-        bool fromProlific = counts && _completionCode != null && OnlineSettings.UrlParameter("PROLIFIC_PID") != null;
+        bool codeShown = counts && !ParticipantSession.CodeConfirmed;
         if (_feedback == null)
         {
             _feedback = CompletionScreen.Show(experiment != null ? experiment.Title : "Experiment",
-                counts ? _points : (float?)null, _completionCode, counts, fromProlific,
-                text => StartCoroutine(SendFeedback(text)), () => OpenProlificCompletion(_completionCode), ReturnToMenu);
+                counts ? _points : (float?)null, _completionCode, codeShown, MenuFlow.FinishNote(codeShown, counts),
+                text => StartCoroutine(SendFeedback(text)), ReturnToMenu);
         }
     }
 
@@ -130,19 +129,6 @@ public class DataPipeline : MonoBehaviour
                 ? "Thank you, your feedback was saved."
                 : "Your feedback could not be sent. You can try again.", false));
     }
-
-    // Opens Prolific's completion page for a code (a browser only).
-    public static void OpenProlificCompletion(string completionCode)
-    {
-#if UNITY_WEBGL && !UNITY_EDITOR
-        RedirectTo(ProlificCompletionUrl + System.Uri.EscapeDataString(completionCode));
-#endif
-    }
-
-#if UNITY_WEBGL && !UNITY_EDITOR
-    [System.Runtime.InteropServices.DllImport("__Internal")]
-    private static extern void RedirectTo(string url);
-#endif
 
     // Ends the experiment's run on this side (the next experiment starts a new one) and goes back to the Boot scene, which is the experiment menu.
     public static void ReturnToMenu()
