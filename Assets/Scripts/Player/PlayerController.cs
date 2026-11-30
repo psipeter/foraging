@@ -13,6 +13,7 @@ public class PlayerController : MonoBehaviour
     private Rigidbody playerRigidbody;
     private CapsuleCollider _capsuleCollider;
     private Vector2 moveInput;
+    private bool _staleForward, _staleBack, _staleLeft, _staleRight, _staleHarvest;
     private Vector2 _rawMove;           // what the movement keys say now, whether or not the player may walk (a key held through a stationary stretch walks the moment it ends)
     private bool _frozen;
     private bool _movementLocked;
@@ -227,14 +228,55 @@ public class PlayerController : MonoBehaviour
             _rawMove = context.ReadValue<Vector2>();
         }
 
-        moveInput = _stationary ? Vector2.zero : _rawMove;        // a stationary player (a selection) has no walking input at all, so no walking key is read or logged as held
+        ApplyMove();
     }
+
+    // What the movement keys say, less the keys Unity holds that the participant does not (InputGuard); a stationary player (a selection) has no walking input at all, so no walking key is
+    // read or logged as held.
+    private void ApplyMove()
+    {
+        Vector2 move = _rawMove;
+        if ((_staleForward && move.y > 0f) || (_staleBack && move.y < 0f))
+        {
+            move.y = 0f;
+        }
+
+        if ((_staleLeft && move.x < 0f) || (_staleRight && move.x > 0f))
+        {
+            move.x = 0f;
+        }
+
+        moveInput = _stationary ? Vector2.zero : move;
+    }
+
+    // Keys Unity holds down that the browser says are up (a release Unity never got): ignored until they are really released or pressed again.
+    public void SetStaleKeys(bool forward, bool back, bool left, bool right, bool harvest)
+    {
+        _staleForward = forward;
+        _staleBack = back;
+        _staleLeft = left;
+        _staleRight = right;
+        _staleHarvest = harvest;
+        if (harvest)
+        {
+            _harvestHeld = false;
+        }
+
+        ApplyMove();
+    }
+
+    public bool AnyStaleKey => _staleForward || _staleBack || _staleLeft || _staleRight || _staleHarvest;
 
     // Space: started = pressed, canceled = released (Invoke Unity Events fires all phases).
     public void OnHarvest(InputAction.CallbackContext context)
     {
         if (context.started)
         {
+            if (_staleHarvest)
+            {
+                return;
+            }
+
             _harvestHeld = true;
             _harvestPressed = true;
         }
@@ -256,7 +298,7 @@ public class PlayerController : MonoBehaviour
     public void SetStationary(bool stationary)
     {
         _stationary = stationary;
-        moveInput = stationary ? Vector2.zero : _rawMove;
+        ApplyMove();
     }
 
     public void SetMovementLocked(bool locked)

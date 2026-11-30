@@ -57,7 +57,8 @@ public class SelectionStage : MonoBehaviour
     private Vector2[] _tileCenters;                 // the middle tile first, then the others by ring
     private int[] _tileRing;
     private int[][] _tileNeighbours;
-    private Mesh _ringMesh;
+    private float[] _tileMoisture;                  // each tile's moisture (SetGround)
+    private float _blendScale, _maxElevation;
     private Material _ringMaterial;
     private readonly Dictionary<Tree, GameObject> _rings = new Dictionary<Tree, GameObject>();
 
@@ -264,32 +265,18 @@ public class SelectionStage : MonoBehaviour
             moistureOf[t] = level[t] / (float)(count - 1);
         }
 
-        float pitch = Mathf.Sqrt(3f) * _config.SelectionTileRadius, tau = Mathf.Max(_config.TileRampWidth, 0.001f) / 6f, scale = 2f * pitch * tau;
-        float maxElevation = _config.TerrainMaxElevation;
+        _tileMoisture = moistureOf;
+        float pitch = Mathf.Sqrt(3f) * _config.SelectionTileRadius, tau = Mathf.Max(_config.TileRampWidth, 0.001f) / 6f;
+        _blendScale = 2f * pitch * tau;
+        _maxElevation = _config.TerrainMaxElevation;
         var vertices = new Vector3[_groundXZ.Length];
         var uv2 = new Vector2[_groundXZ.Length];
-        var d2 = new float[level.Length];
         for (int i = 0; i < vertices.Length; i++)
         {
             Vector2 p = _groundXZ[i];
-            float nearest = float.MaxValue;
-            for (int t = 0; t < d2.Length; t++)
-            {
-                d2[t] = (p - _tileCenters[t]).sqrMagnitude;
-                nearest = Mathf.Min(nearest, d2[t]);
-            }
-
-            float sum = 0f, sumLevel = 0f;
-            for (int t = 0; t < d2.Length; t++)
-            {
-                float w = Mathf.Exp(-(d2[t] - nearest) / scale);
-                sum += w;
-                sumLevel += w * moistureOf[t];
-            }
-
-            float moisture = sumLevel / sum;
+            float moisture = MoistureAt(p);
             uv2[i] = new Vector2(moisture, 0f);
-            vertices[i] = new Vector3(p.x, (moistureOf[0] - moisture) * maxElevation, p.y);
+            vertices[i] = new Vector3(p.x, (moistureOf[0] - moisture) * _maxElevation, p.y);
         }
 
         _groundMesh.vertices = vertices;
@@ -297,6 +284,32 @@ public class SelectionStage : MonoBehaviour
         _groundMesh.RecalculateNormals();
         _groundMesh.RecalculateTangents();
         _groundMesh.RecalculateBounds();
+    }
+
+    // The ground's moisture at a point (stage-local x, z): the main world's weights over the tiles (see SetGround).
+    private float MoistureAt(Vector2 p)
+    {
+        float nearest = float.MaxValue;
+        for (int t = 0; t < _tileCenters.Length; t++)
+        {
+            nearest = Mathf.Min(nearest, (p - _tileCenters[t]).sqrMagnitude);
+        }
+
+        float sum = 0f, sumLevel = 0f;
+        for (int t = 0; t < _tileCenters.Length; t++)
+        {
+            float w = Mathf.Exp(-((p - _tileCenters[t]).sqrMagnitude - nearest) / _blendScale);
+            sum += w;
+            sumLevel += w * _tileMoisture[t];
+        }
+
+        return sumLevel / sum;
+    }
+
+    // The ground's height above the stage's own (the middle tile's level) at a point (stage-local x, z): what SetGround gives the mesh there.
+    private float GroundHeight(Vector2 p)
+    {
+        return (_tileMoisture[0] - MoistureAt(p)) * _maxElevation;
     }
 
     // A flat grid of cells (GroundHalf each way) in the terrain shader's inputs: uv in the world's texture scale, no mountain weights; SetGround fills the moisture and the heights.
@@ -345,7 +358,7 @@ public class SelectionStage : MonoBehaviour
         {
             if (_rings.TryGetValue(tree, out GameObject old))
             {
-                Kill(old);
+                KillRing(old);
                 _rings.Remove(tree);
             }
 
@@ -357,9 +370,8 @@ public class SelectionStage : MonoBehaviour
             return;
         }
 
-        if (_ringMesh == null)
+        if (_ringMaterial == null)
         {
-            _ringMesh = RingMesh(1f, 1.2f);
             _ringMaterial = new Material(Shader.Find("Universal Render Pipeline/Lit"));
             _ringMaterial.SetColor("_BaseColor", _config.SelectionRingColor);
             _ringMaterial.SetFloat("_Smoothness", 0f);
@@ -367,9 +379,8 @@ public class SelectionStage : MonoBehaviour
 
         var ring = new GameObject("StageRing");
         ring.transform.SetParent(transform, false);
-        ring.transform.position = new Vector3(tree.transform.position.x, Origin.y + 0.05f, tree.transform.position.z);
-        ring.transform.localScale = Vector3.one * (tree.CanopyRadius * 1.15f);
-        ring.AddComponent<MeshFilter>().sharedMesh = _ringMesh;
+        ring.transform.position = new Vector3(tree.transform.position.x, Origin.y, tree.transform.position.z);
+        ring.AddComponent<MeshFilter>().sharedMesh = RingMesh(tree.CanopyRadius * 1.15f, tree.CanopyRadius * 1.15f * 1.2f, new Vector2(tree.transform.position.x - Origin.x, tree.transform.position.z - Origin.z));
         MeshRenderer renderer = ring.AddComponent<MeshRenderer>();
         renderer.sharedMaterial = _ringMaterial;
         renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -377,7 +388,8 @@ public class SelectionStage : MonoBehaviour
         _rings[tree] = ring;
     }
 
-    private static Mesh RingMesh(float inner, float outer)
+    // The ring's mesh follows the ground: each vertex is at the ground's height there (the corner of the middle tile is not exactly flat, and a flat ring would go under the ground there), a little above it.
+    private Mesh RingMesh(float inner, float outer, Vector2 centre)
     {
         const int segments = 64;
         var vertices = new Vector3[2 * segments];
@@ -385,9 +397,9 @@ public class SelectionStage : MonoBehaviour
         for (int i = 0; i < segments; i++)
         {
             float angle = 2f * Mathf.PI * i / segments;
-            Vector3 direction = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
-            vertices[2 * i] = direction * inner;
-            vertices[2 * i + 1] = direction * outer;
+            var direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+            vertices[2 * i] = new Vector3(direction.x * inner, GroundHeight(centre + direction * inner) + 0.08f, direction.y * inner);
+            vertices[2 * i + 1] = new Vector3(direction.x * outer, GroundHeight(centre + direction * outer) + 0.08f, direction.y * outer);
             int a = 2 * i, b = 2 * i + 1, c = (2 * i + 2) % (2 * segments), d = (2 * i + 3) % (2 * segments);
             triangles[6 * i] = a;
             triangles[6 * i + 1] = c;
@@ -403,12 +415,18 @@ public class SelectionStage : MonoBehaviour
         return mesh;
     }
 
+    private static void KillRing(GameObject ring)
+    {
+        Kill(ring.GetComponent<MeshFilter>().sharedMesh);
+        Kill(ring);
+    }
+
     // Takes the rings away (the set's bushes are gone).
     public void ClearMarks()
     {
         foreach (GameObject ring in _rings.Values)
         {
-            Kill(ring);
+            KillRing(ring);
         }
 
         _rings.Clear();
