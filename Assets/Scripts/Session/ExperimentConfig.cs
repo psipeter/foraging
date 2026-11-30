@@ -20,7 +20,7 @@ public class ExperimentConfig : ScriptableObject
     [SerializeField] private bool countsTowardTotal = true;
 
     [Header("What the menu tells participants before they start")]
-    [Tooltip("How long the experiment takes, in minutes. 0: worked out from the sessions (their durations plus a short allowance for the instruction screens). Replace by the measured median once pilot data exist.")]
+    [Tooltip("How long the experiment takes, in minutes. 0: worked out from the sessions (their durations plus 20 s for each scheduled selection). Replace by the measured median once pilot data exist.")]
     [SerializeField] private float estimatedMinutes = 0f;
     [Tooltip("The points a typical participant earns in it (shown as \"~N\"). 0: not known, shown as a dash. PLACEHOLDER until pilot data exist.")]
     [SerializeField] private float typicalPoints = 0f;
@@ -47,8 +47,10 @@ public class ExperimentConfig : ScriptableObject
     // The minutes the menu quotes: the stated estimate, else MinutesOf the sessions.
     public float EstimatedMinutes => estimatedMinutes > 0f ? estimatedMinutes : MinutesOf(sessions, 1f);
 
-    // The foraging time of the sessions, `shortFactor` as RunModes.Short applies it, rounded to the nearest minute (at least 1). Selection time is left out (PI, 2026-11-19): how many
-    // patch leavings there are and how fast the participant ranks is too variable to estimate, so the quote undershoots the true time a little.
+    // What the menu's total time and time left assume each selection takes (PI, 2026-11-30): a selection is quick (the pilots' take about 20 s) and its time varies, so one allowance per scheduled selection.
+    public const float SelectionAllowanceSeconds = 20f;
+
+    // The time of the sessions, `shortFactor` as RunModes.Short applies it: the foraging seconds plus SelectionAllowanceSeconds for each scheduled selection, rounded to the nearest minute (at least 1).
     public static float MinutesOf(IList<SessionConfig> list, float shortFactor)
     {
         float seconds = 0f;
@@ -60,10 +62,10 @@ public class ExperimentConfig : ScriptableObject
         return Mathf.Max(1f, Mathf.Round(seconds / 60f));
     }
 
-    // A session's foraging time. The menu's bar and time left are measured against it.
+    // A session's time as the menu counts it: its foraging time and the allowance for its scheduled selections. The menu's bar and time left are measured against it.
     private static float SessionSeconds(SessionConfig session, float shortFactor)
     {
-        return session == null ? 0f : RunModes.SessionSeconds(session, shortFactor);
+        return session == null ? 0f : RunModes.SessionSeconds(session, shortFactor) + session.SelectionTimes.Length * SelectionAllowanceSeconds * Mathf.Min(shortFactor, 1f);
     }
 
     // The share of an experiment's foraging time a run has behind it: its finished sessions in full, and the session under way by its foraging clock.
@@ -78,7 +80,7 @@ public class ExperimentConfig : ScriptableObject
         return total > 0f ? Mathf.Clamp01(1f - SecondsLeft(list, sessionsDone, foragingSeconds, shortFactor) / total) : 0f;
     }
 
-    // The foraging seconds a run still needs, for the menu's "time left": the foraging time of every session not finished, less what the session under way has behind it.
+    // The seconds a run still needs, for the menu's "time left": every session not finished (foraging and the selection allowance), less what the session under way has behind it.
     public static float SecondsLeft(IList<SessionConfig> list, int sessionsDone, float foragingSeconds, float shortFactor)
     {
         float seconds = 0f;
@@ -90,7 +92,20 @@ public class ExperimentConfig : ScriptableObject
             }
 
             float most = SessionSeconds(list[i], shortFactor);
-            seconds += i == sessionsDone ? Mathf.Max(most - Mathf.Max(foragingSeconds, 0f), 0f) : most;
+            if (i != sessionsDone)
+            {
+                seconds += most;
+                continue;
+            }
+
+            // the session under way: its foraging seconds left, and the allowance for the selections still to come (those scheduled after the foraging clock now)
+            float done = Mathf.Max(foragingSeconds, 0f), remainingSelections = 0f;
+            foreach (float time in list[i].SelectionTimes)
+            {
+                remainingSelections += time * Mathf.Min(shortFactor, 1f) > done ? 1f : 0f;
+            }
+
+            seconds += Mathf.Max(RunModes.SessionSeconds(list[i], shortFactor) - done, 0f) + remainingSelections * SelectionAllowanceSeconds * Mathf.Min(shortFactor, 1f);
         }
 
         return seconds;

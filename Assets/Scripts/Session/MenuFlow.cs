@@ -58,7 +58,7 @@ public class MenuFlow
             "1  Tutorial",
             "2  " + first.title,
             state == State.SubmitCode ? "3  Submit code now" : state >= State.Optional ? "3  Submitted" : "3  Submit code",
-            state == State.CashedOut ? "4  Optional play" : "4  Optional: " + shorts,
+            state == State.CashedOut ? "4  Optional play" : "4  (optional) " + shorts,
             state == State.CashedOut ? "5  Cashed out" : "5  Cash out"
         };
         flow.Styles = state switch
@@ -104,7 +104,7 @@ public class MenuFlow
             : ParticipantSession.LoggedIn ? "Points are paid as bonus when you cash out from the menu." : null;
     }
 
-    // "Study 2" and "Study 3" -> "Studies 2, 3" (or "Studies 2 and 3" with `joiner` " and "); one -> "Study 2"; titles that are not "Study n" are joined as they are.
+    // "Study B" and "Study C" -> "Studies B, C" (or "Studies B and C" with `joiner` " and "); one -> "Study B"; titles that are not "Study X" are joined as they are.
     private static string Group(List<string> titles, string joiner)
     {
         if (titles.Count == 0)

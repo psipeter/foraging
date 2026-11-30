@@ -372,13 +372,19 @@ public class SelectionBreak : MonoBehaviour
         return Mathf.Min(clock, duration) - elapsed;
     }
 
-    // The participant was away during a selection: its countdown has used the time (the set ends at once if it was up).
-    public void FastForward(float away)
+    // The participant was away for `away` seconds while a selection ran: its countdown uses the time (the set ends at once if it was up). Returns the seconds of the countdown used; the rest
+    // of the away time passes in foraging after the break (AwayCatchUp keeps it until the break is over).
+    public float FastForward(float away)
     {
-        if (_setLive)
+        if (!_setLive)
         {
-            _setClock += away;
+            return 0f;
         }
+
+        float used = Mathf.Min(away, Mathf.Max(_config.SelectionSeconds - _setClock, 0f));
+        _setClock += used;
+        SecondsLeft = Mathf.Max(0f, _config.SelectionSeconds - _setClock);
+        return used;
     }
 
     // The log of selections skipped (their numbers): the schedule's `rank_due` as for any selection and `rank_skipped`, no break.

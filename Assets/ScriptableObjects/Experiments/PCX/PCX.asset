@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: PCX
   m_EditorClassIdentifier: Assembly-CSharp::ExperimentConfig
   code: PCX
-  title: Study 1
+  title: Study A
   requires:
   - TUT
   sessions:
@@ -21,8 +21,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: f368e0a25f0c2cc57a2b7588f5922e5c, type: 2}
   - {fileID: 11400000, guid: e2cfb92410bea93b99b39835520a2832, type: 2}
   countsTowardTotal: 1
-  estimatedMinutes: 15
+  estimatedMinutes: 0
   typicalPoints: 0
   paymentFinish: 3
-  paymentBonus: 0.01
+  paymentBonus: 0.03
   paymentBonusPoints: 100

@@ -116,12 +116,12 @@ public class ConsentScreen : MonoBehaviour
         _id.characterLimit = 64;
         _id.interactable = !locked;
         _problem = UiStyle.Text(panel, "Problem", problem ?? "", UiStyle.Small, TextAlignmentOptions.Left, 0f, 25f, 708f, 36f, new Color(0.95f, 0.55f, 0.45f));
-        Requirement(panel, "Headphones", -62f, "This game has sound. Please use headphones.", box => Icon(box, "HeadphonesIcon", "headphones", 0f, 56f));
-        Requirement(panel, "Keyboard", -158f, "Please use a computer with a keyboard and mouse.", box =>
+        Requirement(panel, "Keyboard", -62f, "Please use a computer with a keyboard and mouse.", box =>
         {
             Keys(box, -32f);
             Icon(box, "MouseIcon", "mouse", 48f, 48f);
         });
+        Requirement(panel, "Headphones", -158f, "This game has sound. Please use headphones.", box => Icon(box, "HeadphonesIcon", "headphones", 0f, 56f));
         _continue = UiStyle.Pill(panel, "Continue", "Continue", 0f, -313f, 708f, AcceptId);
         _id.onValueChanged.AddListener(_ => RefreshId());
         RefreshId(problem);

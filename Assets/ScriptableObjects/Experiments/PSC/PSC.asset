@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: PSC
   m_EditorClassIdentifier: Assembly-CSharp::ExperimentConfig
   code: PSC
-  title: Study 2
+  title: Study B
   requires:
   - PCX
   sessions:
@@ -21,8 +21,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 00b73e59e02626ec8a8bced711ead3bc, type: 2}
   - {fileID: 11400000, guid: e95b9f6067e2af330b6931538cf15254, type: 2}
   countsTowardTotal: 1
-  estimatedMinutes: 15
+  estimatedMinutes: 0
   typicalPoints: 0
   paymentFinish: 3
-  paymentBonus: 0.01
+  paymentBonus: 0.03
   paymentBonusPoints: 100
