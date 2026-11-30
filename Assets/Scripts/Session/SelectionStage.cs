@@ -581,7 +581,7 @@ public class SelectionStage : MonoBehaviour
     private void Update()
     {
         Mouse mouse = Mouse.current;
-        if (!_picking || Time.timeScale <= 0f || PointerLockGuard.MouseFree || mouse == null)
+        if (!_picking || Time.timeScale <= 0f || PointerLockGuard.InputBlocked || mouse == null)
         {
             return;
         }

@@ -16,19 +16,16 @@ mergeInto(LibraryManager.library, {
       }
     }
   },
-  // The keys the browser itself reports down (event.code), tracked on the window, so the game can tell a key Unity still holds from one the participant really holds (InputGuard): a release that
-  // reached the page but not Unity (the focus was elsewhere, the mouse capture ended) leaves Unity's key down. Cleared when the window loses focus or the tab is hidden.
-  InstallKeyTracker: function () {
-    if (window.__fgKeys) {
+  // How many keydown events (event.code, key repeats included) the page has seen for a key since the game began, for PlayerController's input gate: a key Unity holds down that sends a new
+  // keydown after the mouse came back is being pressed again by the participant; one that sends none was released unseen. Only counts, nothing is cleared or trusted as "down".
+  InstallKeyDownCounter: function () {
+    if (window.__fgKeyDowns) {
       return;
     }
-    window.__fgKeys = {};
-    window.addEventListener("keydown", function (e) { window.__fgKeys[e.code] = true; }, true);
-    window.addEventListener("keyup", function (e) { window.__fgKeys[e.code] = false; }, true);
-    window.addEventListener("blur", function () { window.__fgKeys = {}; });
-    document.addEventListener("visibilitychange", function () { window.__fgKeys = {}; });
+    window.__fgKeyDowns = {};
+    window.addEventListener("keydown", function (e) { window.__fgKeyDowns[e.code] = (window.__fgKeyDowns[e.code] || 0) + 1; }, true);
   },
-  IsKeyDown: function (code) {
-    return window.__fgKeys && window.__fgKeys[UTF8ToString(code)] ? 1 : 0;
+  KeyDownCount: function (code) {
+    return (window.__fgKeyDowns && window.__fgKeyDowns[UTF8ToString(code)]) || 0;
   }
 });

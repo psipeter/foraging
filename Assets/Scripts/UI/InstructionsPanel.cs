@@ -108,7 +108,7 @@ public class InstructionsPanel : MonoBehaviour
 
     private void Update()
     {
-        if (_screen == null || !_screen.Visible || Keyboard.current == null || PauseGate.Pointer)   // not while the "Paused" screen covers it
+        if (_screen == null || !_screen.Visible || Keyboard.current == null || PointerLockGuard.InputBlocked)   // not while the "Paused" screen covers it
         {
             return;
         }

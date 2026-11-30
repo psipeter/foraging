@@ -193,7 +193,6 @@ public class GameManager : MonoBehaviour
 
         AimCrosshair.Build(harvestUI != null ? harvestUI.GetComponent<Canvas>() : null, harvestManager, activeConfig);
         SelectionBreak selection = SelectionBreak.Create(activeConfig, world, treeGenerator, playerController, cameraController, harvestManager, sunController, harvestUI, dataLogger, sessionTimerUI);     // none unless the session has breaks
-        InputGuard.Create(playerController, dataLogger);                    // forgets held keys when focus or the mouse capture changes
         PointerLockGuard.PauseOnRelease = activeConfig.AllowPause;
         AwayCatchUp.Create(activeConfig, sunController, dataLogger, selection);          // none when the session allows the pause
 

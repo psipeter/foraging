@@ -258,7 +258,7 @@ public class TutorialHints : MonoBehaviour
 
         if (_screen.Visible)
         {
-            if (Keyboard.current != null && !PauseGate.Pointer && (Keyboard.current.enterKey.wasPressedThisFrame || Keyboard.current.numpadEnterKey.wasPressedThisFrame))
+            if (Keyboard.current != null && !PointerLockGuard.InputBlocked && (Keyboard.current.enterKey.wasPressedThisFrame || Keyboard.current.numpadEnterKey.wasPressedThisFrame))
             {
                 Dismiss();
             }

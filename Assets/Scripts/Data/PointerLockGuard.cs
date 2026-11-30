@@ -41,6 +41,10 @@ public class PointerLockGuard : MonoBehaviour
     // True while the mouse is not captured and the game keeps running (PauseOnRelease off): look and the selection cursor are off, the warning shows, the logger notes it.
     public static bool MouseFree { get; private set; }
 
+    // True while no key is to reach the game: the mouse is released with the game running (MouseFree) or the browser's pause holds it (PauseGate.Pointer). The player, the instruction screens and the
+    // selection stage read it.
+    public static bool InputBlocked => MouseFree || PauseGate.Pointer;
+
     // Raised when the capture is back after MouseFree (the participant clicked): AwayCatchUp applies the time they were away.
     public static event System.Action OnRegained;
 

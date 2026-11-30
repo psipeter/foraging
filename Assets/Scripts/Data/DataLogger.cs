@@ -42,6 +42,7 @@ public class DataLogger : MonoBehaviour
     private float _lastFrameFlush;
     private bool _paused;
     private bool _mouseFree;
+    private int _ignoredKeys;
     private bool _finalized;
     private string _startedAtUtc;
 
@@ -251,6 +252,13 @@ public class DataLogger : MonoBehaviour
             LogEvent(_mouseFree ? "mouse_lost" : "mouse_regained");          // the game keeps running meanwhile (SessionConfig.allowPause off)
         }
 
+        int ignored = playerController != null ? playerController.IgnoredKeys : 0;
+        if (ignored != 0 && _ignoredKeys == 0)
+        {
+            LogEvent("input_ignored", payload: Json.Obj(("keys", ignored)));          // keys that were down when the mouse came back: ignored until up (PlayerController.UpdateInputGate)
+        }
+
+        _ignoredKeys = ignored;
         bool paused = Time.timeScale <= 0f;
         if (paused != _paused)
         {

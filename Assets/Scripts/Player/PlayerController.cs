@@ -13,7 +13,9 @@ public class PlayerController : MonoBehaviour
     private Rigidbody playerRigidbody;
     private CapsuleCollider _capsuleCollider;
     private Vector2 moveInput;
-    private bool _staleForward, _staleBack, _staleLeft, _staleRight, _staleHarvest;
+    private bool _blocked;                                   // the mouse is not connected: no key reaches the game (PointerLockGuard.InputBlocked)
+    private bool _ignoreForward, _ignoreBack, _ignoreLeft, _ignoreRight, _ignoreHarvest;       // keys that were down when the mouse came back: ignored until they are up or pressed again
+    private int _downsForward, _downsBack, _downsLeft, _downsRight, _downsHarvest;               // KeyEvents.Count of each at that moment
     private Vector2 _rawMove;           // what the movement keys say now, whether or not the player may walk (a key held through a stationary stretch walks the moment it ends)
     private bool _frozen;
     private bool _movementLocked;
@@ -31,17 +33,12 @@ public class PlayerController : MonoBehaviour
     // The keys the game believes are held, as the trajectory's `keys` bitfield (1 forward, 2 back, 4 harvest).
     public int HeldKeys => (moveInput.y > 0.01f ? 1 : 0) | (moveInput.y < -0.01f ? 2 : 0) | (_harvestHeld ? 4 : 0);
 
-    // Forgets every held key (InputGuard: a key released while the window was elsewhere never sent its release).
-    public void ResetInput()
-    {
-        _rawMove = Vector2.zero;
-        moveInput = Vector2.zero;
-        _harvestHeld = false;
-        _harvestPressed = false;
-    }
+    // The keys being ignored after the mouse came back, as bits (1 W, 2 S, 4 A, 8 D, 16 Space); the DataLogger notes it.
+    public int IgnoredKeys => (_ignoreForward ? 1 : 0) | (_ignoreBack ? 2 : 0) | (_ignoreLeft ? 4 : 0) | (_ignoreRight ? 8 : 0) | (_ignoreHarvest ? 16 : 0);
 
     private void Awake()
     {
+        KeyEvents.Install();
         playerRigidbody = GetComponent<Rigidbody>();
         if (cameraController == null)
         {
@@ -157,6 +154,7 @@ public class PlayerController : MonoBehaviour
 
     private void Update()
     {
+        UpdateInputGate();
         if (Time.timeScale <= 0f)
         {
             SnapToTerrain();
@@ -231,33 +229,49 @@ public class PlayerController : MonoBehaviour
         ApplyMove();
     }
 
-    // What the movement keys say, less the keys Unity holds that the participant does not (InputGuard); a stationary player (a selection) has no walking input at all, so no walking key is
-    // read or logged as held.
-    private void ApplyMove()
+    // The keys reach the game only while the mouse is connected (PointerLockGuard.InputBlocked: the mouse released, Escape, another window, the browser's pause). While it is not, the player has no
+    // walking or harvesting input at all, whatever Unity thinks is held. When it comes back every key that is down at that moment is ignored until it is up or the participant presses it again
+    // (the browser sees a new keydown, KeyEvents): a key released while the mouse was away may never have sent its release, and Unity would go on holding it, so a key that is down with no new keydown
+    // is a stale one. A key the participant still holds sends key repeats and counts as pressed again at once.
+    private void UpdateInputGate()
     {
-        Vector2 move = _rawMove;
-        if ((_staleForward && move.y > 0f) || (_staleBack && move.y < 0f))
+        bool blocked = PointerLockGuard.InputBlocked;
+        Keyboard keyboard = Keyboard.current;
+        if (blocked != _blocked)
         {
-            move.y = 0f;
+            _blocked = blocked;
+            if (!blocked && keyboard != null)
+            {
+                _ignoreForward = keyboard.wKey.isPressed;
+                _ignoreBack = keyboard.sKey.isPressed;
+                _ignoreLeft = keyboard.aKey.isPressed;
+                _ignoreRight = keyboard.dKey.isPressed;
+                _ignoreHarvest = keyboard.spaceKey.isPressed;
+                _downsForward = KeyEvents.Count("KeyW");
+                _downsBack = KeyEvents.Count("KeyS");
+                _downsLeft = KeyEvents.Count("KeyA");
+                _downsRight = KeyEvents.Count("KeyD");
+                _downsHarvest = KeyEvents.Count("Space");
+            }
         }
 
-        if ((_staleLeft && move.x < 0f) || (_staleRight && move.x > 0f))
+        bool wasIgnoringHarvest = _ignoreHarvest;
+        if (!blocked && keyboard != null)
         {
-            move.x = 0f;
+            _ignoreForward &= keyboard.wKey.isPressed && KeyEvents.Count("KeyW") == _downsForward;
+            _ignoreBack &= keyboard.sKey.isPressed && KeyEvents.Count("KeyS") == _downsBack;
+            _ignoreLeft &= keyboard.aKey.isPressed && KeyEvents.Count("KeyA") == _downsLeft;
+            _ignoreRight &= keyboard.dKey.isPressed && KeyEvents.Count("KeyD") == _downsRight;
+            _ignoreHarvest &= keyboard.spaceKey.isPressed && KeyEvents.Count("Space") == _downsHarvest;
         }
 
-        moveInput = _stationary ? Vector2.zero : move;
-    }
+        if (wasIgnoringHarvest && !_ignoreHarvest && keyboard != null && keyboard.spaceKey.isPressed)
+        {
+            _harvestHeld = true;                // Space was down (a stale hold) and is pressed again: the press Unity could not report starts the harvest
+            _harvestPressed = true;
+        }
 
-    // Keys Unity holds down that the browser says are up (a release Unity never got): ignored until they are really released or pressed again.
-    public void SetStaleKeys(bool forward, bool back, bool left, bool right, bool harvest)
-    {
-        _staleForward = forward;
-        _staleBack = back;
-        _staleLeft = left;
-        _staleRight = right;
-        _staleHarvest = harvest;
-        if (harvest)
+        if (blocked || _ignoreHarvest)
         {
             _harvestHeld = false;
         }
@@ -265,14 +279,29 @@ public class PlayerController : MonoBehaviour
         ApplyMove();
     }
 
-    public bool AnyStaleKey => _staleForward || _staleBack || _staleLeft || _staleRight || _staleHarvest;
+    // What the movement keys say, less the keys being ignored; a blocked player and a stationary one (a selection) have no walking input at all, so no walking key is read or logged as held.
+    private void ApplyMove()
+    {
+        Vector2 move = _rawMove;
+        if ((_ignoreForward && move.y > 0f) || (_ignoreBack && move.y < 0f))
+        {
+            move.y = 0f;
+        }
+
+        if ((_ignoreLeft && move.x < 0f) || (_ignoreRight && move.x > 0f))
+        {
+            move.x = 0f;
+        }
+
+        moveInput = _stationary || _blocked ? Vector2.zero : move;
+    }
 
     // Space: started = pressed, canceled = released (Invoke Unity Events fires all phases).
     public void OnHarvest(InputAction.CallbackContext context)
     {
         if (context.started)
         {
-            if (_staleHarvest)
+            if (_blocked || _ignoreHarvest)
             {
                 return;
             }
