@@ -140,6 +140,8 @@ public class SessionConfig : ScriptableObject
     [SerializeField] private float selectionCursorSpeed = 1f;
     [Tooltip("A click hits a bush if it lands on its visible canopy (above the ground) enlarged by this factor; 1 is the canopy exactly.")]
     [SerializeField] private float selectionPickScale = 1f;
+    [Tooltip("The missed window: when the participant was away (a hidden tab or another window, with allowPause off), a selection that fell due counts as missed entirely, and is skipped, if at least this many seconds of the away time passed after it fell due; shorter and it begins when they return (AwayCatchUp, SelectionBreak.CatchUp). Before it was selectionMaxWait + selectionSeconds (55 s).")]
+    [SerializeField] private float selectionMissedSeconds = 30f;
     [Tooltip("Seconds to fade to black before the minigame and back after it, and to hold the last pick on screen.")]
     [SerializeField] private float selectionBlackSeconds = 0.5f;
 
@@ -490,6 +492,7 @@ public class SessionConfig : ScriptableObject
     public Color SelectionAmbient => selectionAmbient;
     public float SelectionCursorSpeed => selectionCursorSpeed;
     public float SelectionPickScale => selectionPickScale;
+    public float SelectionMissedSeconds => selectionMissedSeconds;
     public float SelectionBlackSeconds => selectionBlackSeconds;
     public string HintsFile => hintsFile;
     public string SessionLabel => sessionLabel;

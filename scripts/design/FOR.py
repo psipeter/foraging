@@ -27,10 +27,10 @@ SELECTION_FIELDS = {"selectionEvery": 1, "selectionLeavings.Array.size": 0, "sel
 
 
 # The dense selection of the pilots (2026-11-25, DECISIONS "Dense 5x5 selection grid" and "Build of the dense selection"): a selection at 30, 60, 90, 120 and 150 s of the session clock (soft: it waits for a harvest bout to end, 10 s at most),
-# the best 5 of a 5x5 grid of bushes (on a wall in front of the player; the camera does not move) picked in 45 s, scored 0 to 100 (every selection pays, so up to 500 over a session). The grids are planned by `scripts/dense_grid.py` (preset balanced).
+# the best 5 of a 5x5 grid of bushes (on a wall in front of the player; the camera does not move) picked in 30 s, scored 0 to 100 (every selection pays, so up to 500 over a session). The grids are planned by `scripts/dense_grid.py` (preset balanced).
 SELECTION_TIMES = (30.0, 60.0, 90.0, 120.0, 150.0)
 DENSE_SELECTION_FIELDS = {"selectionDesign": "dense", "selectionTimes.Array.size": len(SELECTION_TIMES), **{f"selectionTimes.Array.data[{i}]": t for i, t in enumerate(SELECTION_TIMES)},
-                        "selectionMaxWait": 10.0, "selectionSeconds": 45.0, "selectionPoolSets": len(SELECTION_TIMES), "selectionPicks": 5, "selectionGridSpacing": 7.0, "selectionGridDistance": 28.0, "selectionStageTilt": 90.0, "selectionStageDrop": -5.1,
+                        "selectionMaxWait": 10.0, "selectionSeconds": 30.0, "selectionMissedSeconds": 30.0, "selectionPoolSets": len(SELECTION_TIMES), "selectionPicks": 5, "selectionGridSpacing": 7.0, "selectionGridDistance": 28.0, "selectionStageTilt": 90.0, "selectionStageDrop": -5.1,
                         "selectionGridPreset": "balanced", "selectionTopKPoints": 100.0, "selectionPaid": "all",
                         "selectionPointsMode": "top_k", "selectionStageMargin": 5.5, "selectionText": SELECTION_TEXT, "selectionStyle": "minigame", "selectionCameraPitch": 40.0, "selectionCameraDistance": 46.0, "selectionCameraShift": 5.0, "selectionMarker": "ring", "selectionPickScale": 1.0, "selectionTileRadius": 40.0}
 

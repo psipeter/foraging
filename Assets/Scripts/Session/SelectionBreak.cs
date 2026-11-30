@@ -331,14 +331,14 @@ public class SelectionBreak : MonoBehaviour
     }
 
     // The participant was away for `away` seconds (AwayCatchUp), with the session clock at `elapsed` foraging seconds and no selection running: plays the time through and returns how many
-    // foraging seconds of it the session clock advances. A selection that falls due in it takes `selectionMaxWait + selectionSeconds` of the away time (the clock is held meanwhile): when all of that
+    // foraging seconds of it the session clock advances. A selection that falls due in it takes `selectionMissedSeconds` of the away time (the clock is held meanwhile): when all of that
     // had passed the selection was missed entirely and is skipped (its number is in `skipped`, the pool does not move on, nothing is shown); one that was only partly missed is not skipped: it begins
     // when the participant is back. Does not end the session itself: the caller adds the seconds to the clock, which ends it at the duration.
     public float CatchUp(float away, float elapsed, List<int> skipped)
     {
         float duration = _config.SessionDuration;
         float clock = elapsed, wall = away;
-        float window = _config.SelectionMaxWait + _config.SelectionSeconds;
+        float window = _config.SelectionMissedSeconds;
         float[] times = _config.SelectionTimes;
         while (wall > 0f && clock < duration)
         {

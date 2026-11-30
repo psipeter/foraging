@@ -19,7 +19,7 @@ MonoBehaviour:
   selectionEvery: 1
   selectionLeavings: 
   selectionSets: 1
-  selectionSeconds: 45
+  selectionSeconds: 30
   selectionCooldown: 0
   selectionSettleDepth: 0
   selectionPoolSets: 5
@@ -82,6 +82,7 @@ MonoBehaviour:
   selectionAmbient: {r: 0.42, g: 0.44, b: 0.48, a: 1}
   selectionCursorSpeed: 1
   selectionPickScale: 1
+  selectionMissedSeconds: 30
   selectionBlackSeconds: 0.5
   instructionsFile: Experiments/PSC/instructions_S1.txt
   sessionLabel: 
