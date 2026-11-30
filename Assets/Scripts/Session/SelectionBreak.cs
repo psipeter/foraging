@@ -597,11 +597,6 @@ public class SelectionBreak : MonoBehaviour
             }
 
             TreeGenerator.SetLayerRecursively(tree.gameObject, StageLayer);
-            foreach (Renderer stageRenderer in tree.GetComponentsInChildren<Renderer>())
-            {
-                stageRenderer.receiveShadows = false;
-            }
-
             tree.isHarvested = true;               // never harvested; the stage marks it
             _setTrees[b.id] = tree;
             created.Add(tree);
@@ -609,13 +604,17 @@ public class SelectionBreak : MonoBehaviour
             table.Add(Json.Obj(("id", _world.TreeCount + b.id), ("x", (double)at.x), ("z", (double)at.z), ("radius", (double)tree.CanopyRadius), ("shape", (double)b.shape), ("y", (double)at.y)));
         }
 
-        int ground = new System.Random(_config.WorldSeed * 31 + _breakNumber * 7 + indexInBreak).Next(3);        // arid, grassland or swamp, seeded: the same for every participant of a session
-        _stage.SetGround(ground);
+        int ground = new System.Random(_config.WorldSeed * 31 + _breakNumber * 7 + indexInBreak).Next(Mathf.Max(_config.TileMoistureLevels, 2));        // the middle tile's ground level, seeded: the same for every participant of a session
+        _stage.SetGround(ground, _config.WorldSeed * 31 + _breakNumber * 7 + indexInBreak + 1);
+        var sunRng = new System.Random(_config.WorldSeed * 31 + _breakNumber * 7 + indexInBreak + 2);
+        float sunPitch = Mathf.Lerp(_config.SelectionLightPitchRange.x, _config.SelectionLightPitchRange.y, (float)sunRng.NextDouble());
+        float sunHeading = Mathf.Lerp(_config.SelectionLightHeadingRange.x, _config.SelectionLightHeadingRange.y, (float)sunRng.NextDouble());
+        _stage.SetLight(sunPitch, sunHeading);                  // drawn uniformly from the ranges, seeded: a different sun for each selection, always low enough for long shadows
         _harvest.RefreshTrees();
         if (_log != null)
         {
             _log.LogEvent("rank_set", payload: Json.Obj(("break", _breakNumber), ("set", set.index), ("fruits", Mathf.Max(_pool.fruitCount, 1)), ("bushes", new Json.Raw("[" + string.Join(",", table) + "]")),
-                ("stage", true), ("minigame", true), ("ground", ground)));
+                ("stage", true), ("minigame", true), ("ground", ground), ("sun_pitch", sunPitch), ("sun_heading", sunHeading)));
         }
 
         ShowHud();
@@ -1213,15 +1212,10 @@ public class SelectionBreak : MonoBehaviour
 
             if (Minigame)
             {
-                _confirmHint = new GameObject("ConfirmHint", typeof(RectTransform));
-                _confirmHint.transform.SetParent(_hud.transform, false);
-                var confirmRect = _confirmHint.GetComponent<RectTransform>();
-                confirmRect.anchorMin = Vector2.zero;
-                confirmRect.anchorMax = Vector2.one;
-                confirmRect.offsetMin = Vector2.zero;
-                confirmRect.offsetMax = Vector2.zero;
-                TextMeshProUGUI confirm = UiStyle.Label(_confirmHint.transform, "Confirm", UiStyle.Chips("Press [Space] to confirm"), 32f, TextAlignmentOptions.Center, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), Color.white);
-                UiStyle.HudPlate(confirm, new Vector2(0f, 90f), new Vector2(620f, 64f), 32f, plate, "ConfirmPlate");
+                HintPill confirm = HintPill.Create(_hud.transform, "ConfirmHint", 140f);          // where "Hold Space to harvest" is
+                confirm.Show("Press [Space] to confirm");
+                _confirmHint = confirm.gameObject;
+                _confirmHint.SetActive(false);
             }
 
             _clockText = UiStyle.Label(_hud.transform, "Countdown", "", 46f, TextAlignmentOptions.Center, new Vector2(0f, 1f), new Vector2(0f, 1f), Color.white);

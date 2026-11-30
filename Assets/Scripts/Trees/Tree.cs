@@ -72,6 +72,8 @@ public class Tree : MonoBehaviour
     public int FruitCount => _fruits.Count;
     public float CanopyRadius { get; private set; }
     // Half the canopy's height: the vertical radius of its ellipsoid, which is centred on the ground at the bush (the lower half is buried).
+    // The canopy's half extents (x, y, z) in the world: the visible bush is the upper half of this ellipsoid about the canopy's centre (a half-buried sphere).
+    public Vector3 CanopyHalfExtents => canopy != null ? canopy.transform.lossyScale * 0.5f : new Vector3(CanopyRadius, CanopyRadius, CanopyRadius);
     public float CanopyHalfHeight => canopy != null ? canopy.transform.lossyScale.y * 0.5f : CanopyRadius;
 
     // Seconds already spent on the fruit currently being picked; kept here so a bush left mid-fruit resumes

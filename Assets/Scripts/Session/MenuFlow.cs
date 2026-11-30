@@ -52,7 +52,7 @@ public class MenuFlow
             : ParticipantSession.CompletionCode != null ? State.SubmitCode
             : tutorialDone ? State.FirstStudy : State.Tutorial;
         var flow = new MenuFlow { Current = state };
-        string shorts = string.Join(", ", optional.ConvertAll(Short));
+        string shorts = Group(optional, ", ");
         flow.Steps = new[]
         {
             "1  Tutorial",
@@ -80,13 +80,12 @@ public class MenuFlow
                 flow.CashOutHint = "Press Continue above first.";
                 break;
             case State.Optional:
-                flow.Note = $"Completing the {Names(optional)} is optional and earns bonus pay. When you are done, press Cash out for your bonus.";
+                flow.Note = $"Completing {Group(optional, " and ")} is optional and earns bonus pay. When you are done, press Cash out for your bonus.";
                 break;
             case State.CashedOut:
                 flow.Note = "Your scores have been recorded. Please allow a few days for bonus payments.";
                 break;
             default:
-                flow.CashOutHint = $"Finish the {first.title} first.";
                 break;
         }
 
@@ -105,24 +104,17 @@ public class MenuFlow
             : ParticipantSession.LoggedIn ? "Points are paid as bonus when you cash out from the menu." : null;
     }
 
-    // "Spacing study" -> "Spacing".
-    private static string Short(string title)
-    {
-        const string suffix = " study";
-        return title.EndsWith(suffix) ? title.Substring(0, title.Length - suffix.Length) : title;
-    }
-
-    // "Spacing and Sparsity studies" (or "Spacing study"); titles that do not all end in "study" are joined as they are.
-    private static string Names(List<string> titles)
+    // "Study 2" and "Study 3" -> "Studies 2, 3" (or "Studies 2 and 3" with `joiner` " and "); one -> "Study 2"; titles that are not "Study n" are joined as they are.
+    private static string Group(List<string> titles, string joiner)
     {
         if (titles.Count == 0)
         {
             return "other studies";
         }
 
-        bool allStudies = titles.TrueForAll(t => t.EndsWith(" study"));
-        List<string> names = allStudies ? titles.ConvertAll(Short) : titles;
-        string joined = names.Count == 1 ? names[0] : string.Join(", ", names.GetRange(0, names.Count - 1)) + " and " + names[names.Count - 1];
-        return allStudies ? joined + (titles.Count == 1 ? " study" : " studies") : joined;
+        const string prefix = "Study ";
+        List<string> names = titles.TrueForAll(t => t.StartsWith(prefix)) ? titles.ConvertAll(t => t.Substring(prefix.Length)) : titles;
+        string joined = names.Count == 1 ? names[0] : string.Join(", ", names.GetRange(0, names.Count - 1)) + joiner + names[names.Count - 1];
+        return titles.TrueForAll(t => t.StartsWith(prefix)) ? (titles.Count == 1 ? "Study " : "Studies ") + joined : joined;
     }
 }

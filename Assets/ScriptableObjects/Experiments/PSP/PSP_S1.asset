@@ -73,11 +73,15 @@ MonoBehaviour:
   selectionCameraShift: 5
   selectionMarker: ring
   selectionRingColor: {r: 1, g: 1, b: 1, a: 1}
+  selectionTileRadius: 40
   selectionGroundColor: {r: 0.36, g: 0.55, b: 0.24, a: 1}
-  selectionLightIntensity: 1.1
-  selectionAmbient: {r: 0.5, g: 0.52, b: 0.56, a: 1}
+  selectionLightIntensity: 1.25
+  selectionLightPitchRange: {x: 38, y: 52}
+  selectionLightHeadingRange: {x: 70, y: 290}
+  selectionShadowStrength: 1
+  selectionAmbient: {r: 0.42, g: 0.44, b: 0.48, a: 1}
   selectionCursorSpeed: 1
-  selectionPickScale: 1.2
+  selectionPickScale: 1
   selectionBlackSeconds: 0.5
   instructionsFile: Experiments/PSP/instructions_S1.txt
   sessionLabel: 

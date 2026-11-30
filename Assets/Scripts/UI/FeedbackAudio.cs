@@ -10,6 +10,8 @@ public class FeedbackAudio : MonoBehaviour
         FruitPick,
         BushExhausted,
         SelectionPick,
+        StagePick,
+        StageUnpick,
         SelectionDone,
         PopupOpen
     }
@@ -62,10 +64,10 @@ public class FeedbackAudio : MonoBehaviour
         Play(Cue.SelectionDone, 1f);
     }
 
-    // A click in the selection minigame: the neutral selection tick, higher for a pick and lower for an unpick.
+    // A click in the selection minigame: a bubble that rises for a pick, a short deep glide down for an unpick.
     private void HandleStageClicked(bool picked)
     {
-        Play(Cue.SelectionPick, picked ? 1.5f : 0.9f);
+        Play(picked ? Cue.StagePick : Cue.StageUnpick, 1f);
     }
 
     // An instruction popup opens: one quiet pip, the same for every popup.
@@ -131,6 +133,11 @@ public class FeedbackAudio : MonoBehaviour
             return Mathf.Sin(phase) * Mathf.Exp(-t * 55f);
         });
 
+        // The selection minigame's clicks, chosen by ear (PI, 2026-11-30): a bubble (a sine and a little of its octave) that rises for a pick (220 to 520 Hz, 80 ms) and a shorter, deeper glide down
+        // for an unpick (400 to 110 Hz, 110 ms); neutral, the same for every bush.
+        _clips[Cue.StagePick] = Synthesize("StagePick", 0.08f, (t) => Bubble(220f, 520f, 0.08f, t, 40f));
+        _clips[Cue.StageUnpick] = Synthesize("StageUnpick", 0.11f, (t) => Bubble(400f, 110f, 0.11f, t, 28f));
+
         // Selection done: a soft rising triad (C, E, G) of bell-like notes, slower and lower than the reward blip and the exhausted chime, so it is its own sound.
         _clips[Cue.SelectionDone] = Synthesize("SelectionDone", 0.9f, (t) =>
         {
@@ -163,6 +170,12 @@ public class FeedbackAudio : MonoBehaviour
     }
 
     // Renders wave(t) for `seconds`, with a 4 ms attack to avoid clicks, normalized to a safe peak.
+    private static float Bubble(float f0, float f1, float length, float t, float decay)
+    {
+        float phase = 2f * Mathf.PI * (f0 * t + (f1 - f0) * t * t / (2f * length));
+        return (Mathf.Sin(phase) + 0.3f * Mathf.Sin(2f * phase)) * Mathf.Exp(-t * decay);
+    }
+
     private static AudioClip Synthesize(string name, float seconds, System.Func<float, float> wave)
     {
         int count = Mathf.CeilToInt(seconds * SampleRate);

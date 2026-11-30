@@ -123,16 +123,23 @@ public class SessionConfig : ScriptableObject
     [SerializeField] private string selectionMarker = "ring";
     [Tooltip("Colour of the ring under a picked bush.")]
     [SerializeField] private Color selectionRingColor = Color.white;
+    [Tooltip("Circumradius (units) of the minigame ground's hexagonal tiles (the main sessions' kind of terrain: plateaus at their own height and texture with a ramp between, tileRampWidth, tileMoistureLevels, terrainMaxElevation). The grid stands on the middle tile, so its apothem (0.87 of this) must hold the grid's footprint plus half a ramp: a larger tile fills more of the screen.")]
+    [SerializeField] private float selectionTileRadius = 44f;
     [Tooltip("Colour beyond the ground's edge and the fallback ground colour when there is no terrain material (the ground is the terrain's grassland texture).")]
     [SerializeField] private Color selectionGroundColor = new Color(0.36f, 0.55f, 0.24f);
     [Tooltip("Intensity of the minigame's own light (the sun is off meanwhile, so every selection is lit alike).")]
-    [SerializeField] private float selectionLightIntensity = 1.1f;
+    [SerializeField] private float selectionLightIntensity = 1.25f;
+    [Tooltip("Each selection's light is drawn uniformly from these ranges (seeded, so the same for every participant of a session): x = lowest, y = highest. Pitch: degrees the light shines down; a low sun throws long shadows. Heading: degrees from the camera's view direction (0 = away from the camera, so shadows hide behind the bushes; 90 = to the right; 180 = towards the camera; 270 = to the left); the default avoids the band round 0.")]
+    [SerializeField] private Vector2 selectionLightPitchRange = new Vector2(38f, 52f);
+    [SerializeField] private Vector2 selectionLightHeadingRange = new Vector2(70f, 290f);
+    [Tooltip("How dark the minigame light's shadows are, 0 to 1.")]
+    [SerializeField] private float selectionShadowStrength = 1f;
     [Tooltip("Ambient colour of the minigame.")]
-    [SerializeField] private Color selectionAmbient = new Color(0.50f, 0.52f, 0.56f);
+    [SerializeField] private Color selectionAmbient = new Color(0.42f, 0.44f, 0.48f);
     [Tooltip("Pixels the minigame's cursor moves per count of mouse movement (the mouse stays captured; the cursor is drawn by the game).")]
     [SerializeField] private float selectionCursorSpeed = 1f;
-    [Tooltip("A click hits a bush if it lands inside its canopy enlarged by this factor.")]
-    [SerializeField] private float selectionPickScale = 1.2f;
+    [Tooltip("A click hits a bush if it lands on its visible canopy (above the ground) enlarged by this factor; 1 is the canopy exactly.")]
+    [SerializeField] private float selectionPickScale = 1f;
     [Tooltip("Seconds to fade to black before the minigame and back after it, and to hold the last pick on screen.")]
     [SerializeField] private float selectionBlackSeconds = 0.5f;
 
@@ -474,8 +481,12 @@ public class SessionConfig : ScriptableObject
     public float SelectionCameraShift => selectionCameraShift;
     public string SelectionMarker => selectionMarker;
     public Color SelectionRingColor => selectionRingColor;
+    public float SelectionTileRadius => selectionTileRadius;
     public Color SelectionGroundColor => selectionGroundColor;
     public float SelectionLightIntensity => selectionLightIntensity;
+    public Vector2 SelectionLightPitchRange => selectionLightPitchRange;
+    public Vector2 SelectionLightHeadingRange => selectionLightHeadingRange;
+    public float SelectionShadowStrength => selectionShadowStrength;
     public Color SelectionAmbient => selectionAmbient;
     public float SelectionCursorSpeed => selectionCursorSpeed;
     public float SelectionPickScale => selectionPickScale;

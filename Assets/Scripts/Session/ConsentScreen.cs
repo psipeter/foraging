@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
@@ -178,6 +179,16 @@ public class ConsentScreen : MonoBehaviour
         }
 
         _continue.interactable = idOk;
+    }
+
+    // Enter continues from the welcome screen (the ID field may have focus; a typed Enter does not add a line to a one-line field).
+    private void Update()
+    {
+        if (_id != null && !Done && _continue != null && _continue.interactable && Keyboard.current != null &&
+            (Keyboard.current.enterKey.wasPressedThisFrame || Keyboard.current.numpadEnterKey.wasPressedThisFrame))
+        {
+            AcceptId();
+        }
     }
 
     private void AcceptId()

@@ -6,7 +6,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.UI;
 
-// The selection minigame's stage (SessionConfig.selectionStyle "minigame"): a flat green ground with its own fixed camera and light, built far from the world (the world is never in
+// The selection minigame's stage (SessionConfig.selectionStyle "minigame"): hexagonal tiles of terrain with their own fixed camera and light, built far from the world (the world is never in
 // view), and a cursor the game draws itself (the mouse stays captured, which in a browser avoids releasing and re-requesting the pointer lock). The player's camera is switched off while
 // the stage shows and nothing of the world is drawn; SelectionBreak fades the screen to black around the switch. A click on a bush picks it (SelectionStage.OnPick); the bushes are
 // SelectionBreak's, this class only draws the stage and reads the mouse. Docs: docs/DECISIONS.md "The selection minigame".
@@ -18,7 +18,13 @@ public class SelectionStage : MonoBehaviour
     // True while the stage camera is the one on screen (the aim crosshair hides).
     public static bool Showing { get; private set; }
 
-    private const float GroundSize = 600f;           // wider than the camera sees at a pitch of 25 degrees or more
+    // The ground is the main sessions' kind of terrain (scripts/tiles.py): hexagonal tiles, each a plateau at its own ground level (a moisture value: its texture and, as (1 - moisture) * terrainMaxElevation,
+    // its height) with a logistic ramp of `tileRampWidth` across each edge. The grid stands on the middle tile (radius `selectionTileRadius`, flat there and the stage's height); three rings of
+    // neighbours at other levels, no two adjacent alike, fill the view. Beyond them the camera's background colour shows.
+    private const float CellSize = 3.5f, GroundHalf = 150f;
+    private const int TileRings = 3;
+
+    public Camera StageCamera => _camera;
 
     // A click picked (true) or unpicked (false) a bush: the click sound (FeedbackAudio).
     public static event Action<bool> OnClicked;
@@ -47,6 +53,10 @@ public class SelectionStage : MonoBehaviour
     private int _target;
     private bool _fogWas;
     private Mesh _groundMesh;
+    private Vector2[] _groundXZ;
+    private Vector2[] _tileCenters;                 // the middle tile first, then the others by ring
+    private int[] _tileRing;
+    private int[][] _tileNeighbours;
     private Mesh _ringMesh;
     private Material _ringMaterial;
     private readonly Dictionary<Tree, GameObject> _rings = new Dictionary<Tree, GameObject>();
@@ -88,16 +98,17 @@ public class SelectionStage : MonoBehaviour
 
         ground.sharedMaterial = _groundMaterial;
         ground.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        ground.receiveShadows = false;
+        ground.receiveShadows = true;
 
         var lightObject = new GameObject("StageLight");
         lightObject.transform.SetParent(transform, false);
-        lightObject.transform.rotation = Quaternion.Euler(55f, 25f, 0f);
+        lightObject.transform.rotation = Quaternion.Euler(config.SelectionLightPitchRange.x, config.SelectionLightHeadingRange.x, 0f);
         _light = lightObject.AddComponent<Light>();
         _light.type = LightType.Directional;
         _light.intensity = config.SelectionLightIntensity;
         _light.color = Color.white;
-        _light.shadows = LightShadows.None;
+        _light.shadows = LightShadows.Soft;
+        _light.shadowStrength = config.SelectionShadowStrength;
         _light.enabled = false;
 
         var cameraObject = new GameObject("StageCamera");
@@ -140,27 +151,190 @@ public class SelectionStage : MonoBehaviour
         cursor.SetActive(false);
     }
 
-    // The ground's texture: 0 arid, 1 grassland, 2 swamp (the terrain shader's moisture 0, 0.5, 1). The fallback ground (no terrain material) has one colour.
-    public void SetGround(int index)
+    // The tile lattice (basis 60 degrees apart, as TileGrid): the middle tile, then each ring of neighbours out to `TileRings`; the neighbours of a tile are those a pitch away.
+    private void BuildTiles()
     {
-        float moisture = Mathf.Clamp(index, 0, 2) * 0.5f;
-        _groundMesh.uv2 = new[] { new Vector2(moisture, 0f), new Vector2(moisture, 0f), new Vector2(moisture, 0f), new Vector2(moisture, 0f) };
+        float pitch = Mathf.Sqrt(3f) * _config.SelectionTileRadius;
+        var a = new Vector2(pitch, 0f);
+        var b = new Vector2(pitch * 0.5f, pitch * Mathf.Sqrt(3f) * 0.5f);
+        var entries = new System.Collections.Generic.List<(int ring, Vector2 centre)> { (0, Vector2.zero) };
+        for (int ring = 1; ring <= TileRings; ring++)
+        {
+            for (int i = -ring; i <= ring; i++)
+            {
+                for (int j = -ring; j <= ring; j++)
+                {
+                    if (Mathf.Max(Mathf.Abs(i), Mathf.Abs(j), Mathf.Abs(i + j)) == ring)
+                    {
+                        entries.Add((ring, a * i + b * j));
+                    }
+                }
+            }
+        }
+
+        _tileCenters = new Vector2[entries.Count];
+        _tileRing = new int[entries.Count];
+        for (int t = 0; t < entries.Count; t++)
+        {
+            _tileRing[t] = entries[t].ring;
+            _tileCenters[t] = entries[t].centre;
+        }
+
+        _tileNeighbours = new int[entries.Count][];
+        for (int t = 0; t < entries.Count; t++)
+        {
+            var near = new System.Collections.Generic.List<int>();
+            for (int u = 0; u < entries.Count; u++)
+            {
+                if (u != t && Vector2.Distance(_tileCenters[t], _tileCenters[u]) < pitch * 1.05f)
+                {
+                    near.Add(u);
+                }
+            }
+
+            _tileNeighbours[t] = near.ToArray();
+        }
     }
 
-    // A flat square (GroundSize across) in the terrain shader's inputs: uv in the world's texture scale, moisture 0.5 (grassland), no mountain weights.
-    private static Mesh GroundMesh(float worldHalfExtent)
+    // The light of one selection: `pitch` degrees down, `heading` degrees from the camera's view direction (the camera looks along +z; 90 shines to the right).
+    public void SetLight(float pitch, float heading)
     {
-        const float h = GroundSize / 2f;
-        var mesh = new Mesh { name = "StageGround" };
-        mesh.vertices = new[] { new Vector3(-h, 0f, -h), new Vector3(-h, 0f, h), new Vector3(h, 0f, h), new Vector3(h, 0f, -h) };
+        _light.transform.rotation = Quaternion.Euler(pitch, heading, 0f);
+    }
+
+    // The ground of one selection: the middle tile's level `index` (0 to tileMoistureLevels - 1, evenly spaced moistures 0 to 1) and the other tiles' drawn from `seed`, each avoiding the levels its
+    // already-drawn neighbours have (so the edges show, as in tiles.py). The moisture at a vertex is the main world's: the nearest tile's and its neighbours' levels weighted by exp(-(d^2 - d_nearest^2) /
+    // (2 * pitch * tau)), tau = ramp / 6 (a logistic step across each edge); it is the texture (uv2, the terrain shader blends arid, grassland and swamp by it) and the height, (middle level - moisture) *
+    // terrainMaxElevation, so the middle tile is the stage's own height and drier tiles stand higher. The fallback ground (no terrain material) has one colour but the same heights.
+    public void SetGround(int index, int seed)
+    {
+        int count = Mathf.Max(_config.TileMoistureLevels, 2);
+        var level = new int[_tileCenters.Length];
+        for (int t = 0; t < level.Length; t++)
+        {
+            level[t] = -1;
+        }
+
+        level[0] = Mathf.Clamp(index, 0, count - 1);
+        var rng = new System.Random(seed);
+        var order = new System.Collections.Generic.List<int>();
+        for (int ring = 1; ring <= TileRings; ring++)
+        {
+            var inRing = new System.Collections.Generic.List<int>();
+            for (int t = 0; t < level.Length; t++)
+            {
+                if (_tileRing[t] == ring)
+                {
+                    inRing.Add(t);
+                }
+            }
+
+            for (int k = inRing.Count - 1; k > 0; k--)
+            {
+                int swap = rng.Next(k + 1);
+                (inRing[k], inRing[swap]) = (inRing[swap], inRing[k]);
+            }
+
+            order.AddRange(inRing);
+        }
+
+        foreach (int t in order)
+        {
+            var allowed = new System.Collections.Generic.List<int>();
+            for (int v = 0; v < count; v++)
+            {
+                bool taken = false;
+                foreach (int u in _tileNeighbours[t])
+                {
+                    taken |= level[u] == v;
+                }
+
+                if (!taken)
+                {
+                    allowed.Add(v);
+                }
+            }
+
+            level[t] = allowed.Count > 0 ? allowed[rng.Next(allowed.Count)] : rng.Next(count);
+        }
+
+        var moistureOf = new float[level.Length];
+        for (int t = 0; t < level.Length; t++)
+        {
+            moistureOf[t] = level[t] / (float)(count - 1);
+        }
+
+        float pitch = Mathf.Sqrt(3f) * _config.SelectionTileRadius, tau = Mathf.Max(_config.TileRampWidth, 0.001f) / 6f, scale = 2f * pitch * tau;
+        float maxElevation = _config.TerrainMaxElevation;
+        var vertices = new Vector3[_groundXZ.Length];
+        var uv2 = new Vector2[_groundXZ.Length];
+        var d2 = new float[level.Length];
+        for (int i = 0; i < vertices.Length; i++)
+        {
+            Vector2 p = _groundXZ[i];
+            float nearest = float.MaxValue;
+            for (int t = 0; t < d2.Length; t++)
+            {
+                d2[t] = (p - _tileCenters[t]).sqrMagnitude;
+                nearest = Mathf.Min(nearest, d2[t]);
+            }
+
+            float sum = 0f, sumLevel = 0f;
+            for (int t = 0; t < d2.Length; t++)
+            {
+                float w = Mathf.Exp(-(d2[t] - nearest) / scale);
+                sum += w;
+                sumLevel += w * moistureOf[t];
+            }
+
+            float moisture = sumLevel / sum;
+            uv2[i] = new Vector2(moisture, 0f);
+            vertices[i] = new Vector3(p.x, (moistureOf[0] - moisture) * maxElevation, p.y);
+        }
+
+        _groundMesh.vertices = vertices;
+        _groundMesh.uv2 = uv2;
+        _groundMesh.RecalculateNormals();
+        _groundMesh.RecalculateTangents();
+        _groundMesh.RecalculateBounds();
+    }
+
+    // A flat grid of cells (GroundHalf each way) in the terrain shader's inputs: uv in the world's texture scale, no mountain weights; SetGround fills the moisture and the heights.
+    private Mesh GroundMesh(float worldHalfExtent)
+    {
+        BuildTiles();
+        int n = Mathf.RoundToInt(2f * GroundHalf / CellSize) + 1;
+        _groundXZ = new Vector2[n * n];
+        var uv = new Vector2[n * n];
+        var triangles = new int[(n - 1) * (n - 1) * 6];
         float scale = 1f / (2f * Mathf.Max(worldHalfExtent, 1f));
-        mesh.uv = new[] { new Vector2(-h, -h) * scale, new Vector2(-h, h) * scale, new Vector2(h, h) * scale, new Vector2(h, -h) * scale };
-        mesh.uv2 = new[] { new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f) };
-        mesh.uv3 = new Vector2[4];
-        mesh.triangles = new[] { 0, 1, 2, 0, 2, 3 };
-        mesh.RecalculateNormals();
-        mesh.RecalculateTangents();
-        mesh.RecalculateBounds();
+        for (int ix = 0; ix < n; ix++)
+        {
+            for (int iz = 0; iz < n; iz++)
+            {
+                var p = new Vector2(-GroundHalf + ix * CellSize, -GroundHalf + iz * CellSize);
+                _groundXZ[ix * n + iz] = p;
+                uv[ix * n + iz] = p * scale;
+            }
+        }
+
+        int t = 0;
+        for (int ix = 0; ix < n - 1; ix++)
+        {
+            for (int iz = 0; iz < n - 1; iz++)
+            {
+                int a = ix * n + iz, b = a + 1, c = a + n, d = c + 1;
+                triangles[t++] = a; triangles[t++] = b; triangles[t++] = d;
+                triangles[t++] = a; triangles[t++] = d; triangles[t++] = c;
+            }
+        }
+
+        var mesh = new Mesh { name = "StageGround", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+        mesh.vertices = new Vector3[n * n];
+        mesh.uv = uv;
+        mesh.uv2 = new Vector2[n * n];
+        mesh.uv3 = new Vector2[n * n];
+        mesh.triangles = triangles;
         return mesh;
     }
 
@@ -171,7 +345,7 @@ public class SelectionStage : MonoBehaviour
         {
             if (_rings.TryGetValue(tree, out GameObject old))
             {
-                Destroy(old);
+                Kill(old);
                 _rings.Remove(tree);
             }
 
@@ -234,7 +408,7 @@ public class SelectionStage : MonoBehaviour
     {
         foreach (GameObject ring in _rings.Values)
         {
-            Destroy(ring);
+            Kill(ring);
         }
 
         _rings.Clear();
@@ -273,27 +447,45 @@ public class SelectionStage : MonoBehaviour
 
         if (_groundMaterial != null)
         {
-            Destroy(_groundMaterial);
+            Kill(_groundMaterial);
+        }
+
+        if (_groundMesh != null)
+        {
+            Kill(_groundMesh);
         }
 
         if (_ringMaterial != null)
         {
-            Destroy(_ringMaterial);
+            Kill(_ringMaterial);
         }
 
         if (_cursorTexture != null)
         {
-            Destroy(_cursorTexture);
+            Kill(_cursorTexture);
         }
 
         if (_black != null)
         {
-            Destroy(_black.gameObject);
+            Kill(_black.gameObject);
         }
 
         if (_cursor != null)
         {
-            Destroy(_cursor.gameObject);
+            Kill(_cursor.gameObject);
+        }
+    }
+
+    // Destroy in play, DestroyImmediate in the Editor's edit mode (the stage preview used to look at it).
+    private static void Kill(UnityEngine.Object o)
+    {
+        if (Application.isPlaying)
+        {
+            Destroy(o);
+        }
+        else
+        {
+            DestroyImmediate(o);
         }
     }
 
@@ -438,12 +630,12 @@ public class SelectionStage : MonoBehaviour
         }
     }
 
-    // The ray against the bush's canopy (an ellipsoid about the bush's up axis, enlarged by selectionPickScale): the distance of the first hit.
+    // The ray against the bush's visible canopy: the upper half of its ellipsoid (the lower half is under the ground). The first hit counts only if it is above the ground, so a ray that
+    // reaches the canopy through the ground, beside the visible part, misses; selectionPickScale 1 is the canopy exactly. The distance of the hit orders overlapping bushes, nearest first.
     private bool Hit(Tree tree, Ray ray, out float distance)
     {
         distance = 0f;
-        float scale = _config.SelectionPickScale;
-        Vector3 radii = new Vector3(tree.CanopyRadius * scale, tree.CanopyHalfHeight * scale, tree.CanopyRadius * scale);
+        Vector3 radii = tree.CanopyHalfExtents * _config.SelectionPickScale;
         Vector3 o = ray.origin - tree.GetWorldCenter();
         o = new Vector3(o.x / radii.x, o.y / radii.y, o.z / radii.z);
         Vector3 d = new Vector3(ray.direction.x / radii.x, ray.direction.y / radii.y, ray.direction.z / radii.z);
@@ -456,6 +648,6 @@ public class SelectionStage : MonoBehaviour
         }
 
         distance = (-b - Mathf.Sqrt(discriminant)) / a;
-        return distance > 0f;
+        return distance > 0f && ray.GetPoint(distance).y >= Origin.y;
     }
 }

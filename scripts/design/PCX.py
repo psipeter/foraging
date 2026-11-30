@@ -5,7 +5,8 @@ from design import tabled
 from design.common import instruction_page
 
 CODE = "PCX"
-TITLE = "Complexity study"
+TITLE = "Study 1"                 # what participants see (the menu, the screens); our name for it is NAME
+NAME = "Complexity study"
 REQUIRES = ("TUT",)
 TEMPLATE_SESSION = "FOR_S1"
 

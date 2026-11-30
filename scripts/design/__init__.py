@@ -2,7 +2,7 @@
 
 A design module defines
 
-    CODE, TITLE            the experiment's key (the asset prefix) and the name the menu shows
+    CODE, TITLE            the experiment's key (the asset prefix) and the name the menu shows (a pilot: "Study 1", "Study 2", ...; participants are not told what a study varies, so `NAME` is our own verbose name)
     REQUIRES               codes a participant must have finished first (default none)
     COUNTS_TOWARD_TOTAL    whether its points join the menu's total (default True)
     TEMPLATE_SESSION       an existing session asset (e.g. "FOR_S1") copied when an instance has no asset yet

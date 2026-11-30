@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: PCX
   m_EditorClassIdentifier: Assembly-CSharp::ExperimentConfig
   code: PCX
-  title: Complexity study
+  title: Study 1
   requires:
   - TUT
   sessions:

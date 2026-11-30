@@ -27,6 +27,18 @@ public class PlayerController : MonoBehaviour
     // Raw W/S/A/D input (the DataLogger records which keys are held).
     public Vector2 MoveInput => moveInput;
 
+    // The keys the game believes are held, as the trajectory's `keys` bitfield (1 forward, 2 back, 4 harvest).
+    public int HeldKeys => (moveInput.y > 0.01f ? 1 : 0) | (moveInput.y < -0.01f ? 2 : 0) | (_harvestHeld ? 4 : 0);
+
+    // Forgets every held key (InputGuard: a key released while the window was elsewhere never sent its release).
+    public void ResetInput()
+    {
+        _rawMove = Vector2.zero;
+        moveInput = Vector2.zero;
+        _harvestHeld = false;
+        _harvestPressed = false;
+    }
+
     private void Awake()
     {
         playerRigidbody = GetComponent<Rigidbody>();

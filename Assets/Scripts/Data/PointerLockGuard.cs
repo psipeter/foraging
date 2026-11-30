@@ -149,7 +149,7 @@ public class PointerLockGuard : MonoBehaviour
         _screenShown = shown;
         if (shown && !PauseOnRelease)
         {
-            _screen.Show(GameManager.SessionCount > 0 ? GameManager.PartLabel : "", "", "You have disconnected the mouse. Click to return to the game.\nWarning! The game is not paused, and the clock is still running.", "");
+            _screen.Show(GameManager.SessionCount > 0 ? GameManager.PartLabel : "", "", "You have disconnected the mouse. Click to return to the game.\n<b><color=#FF4D4D>Warning!</color></b> The game is not paused, and the clock is still running.", "");
         }
         else if (shown)
         {

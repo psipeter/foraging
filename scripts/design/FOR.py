@@ -32,7 +32,7 @@ SELECTION_TIMES = (30.0, 60.0, 90.0, 120.0, 150.0)
 DENSE_SELECTION_FIELDS = {"selectionDesign": "dense", "selectionTimes.Array.size": len(SELECTION_TIMES), **{f"selectionTimes.Array.data[{i}]": t for i, t in enumerate(SELECTION_TIMES)},
                         "selectionMaxWait": 10.0, "selectionSeconds": 45.0, "selectionPoolSets": len(SELECTION_TIMES), "selectionPicks": 5, "selectionGridSpacing": 7.0, "selectionGridDistance": 28.0, "selectionStageTilt": 90.0, "selectionStageDrop": -5.1,
                         "selectionGridPreset": "balanced", "selectionTopKPoints": 100.0, "selectionPaid": "all",
-                        "selectionPointsMode": "top_k", "selectionStageMargin": 5.5, "selectionText": SELECTION_TEXT, "selectionStyle": "minigame", "selectionCameraPitch": 40.0, "selectionCameraDistance": 46.0, "selectionCameraShift": 5.0, "selectionMarker": "ring"}
+                        "selectionPointsMode": "top_k", "selectionStageMargin": 5.5, "selectionText": SELECTION_TEXT, "selectionStyle": "minigame", "selectionCameraPitch": 40.0, "selectionCameraDistance": 46.0, "selectionCameraShift": 5.0, "selectionMarker": "ring", "selectionPickScale": 1.0, "selectionTileRadius": 40.0}
 
 
 ALLOW_PAUSE = False        # PI, 2026-11-30: no pause is offered (no tutorial pause hint, no Escape in the controls reminder, a tutorial 30 s shorter); `SessionConfig.allowPause`

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: PSP
   m_EditorClassIdentifier: Assembly-CSharp::ExperimentConfig
   code: PSP
-  title: Sparsity study
+  title: Study 3
   requires:
   - PCX
   sessions:

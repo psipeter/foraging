@@ -5,7 +5,8 @@ from design import tabled
 from design.common import instruction_page
 
 CODE = "PSC"
-TITLE = "Spacing study"
+TITLE = "Study 2"                 # what participants see (the menu, the screens); our name for it is NAME
+NAME = "Spacing study"
 REQUIRES = ("PCX",)
 TEMPLATE_SESSION = "FOR_S1"
 

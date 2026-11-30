@@ -211,10 +211,15 @@ public class MenuScreen : MonoBehaviour
         float tableY = 0f, titleY = height / 2f + 84f;
         if (flow != null)
         {
-            float stripHeight = StripHeight(flow), stripTop = 420f;
+            // the title, the strip, the table and the bottom row (consent form, Cash out) share the screen's height with equal gaps between them
+            float stripHeight = StripHeight(flow), screenTop = UiStyle.ReferenceResolution.y / 2f, titleHeight = 100f, topMargin = 44f;
+            float titleBottom = screenTop - topMargin - titleHeight;
+            float buttonsTop = -UiStyle.ReferenceResolution.y / 2f + 130f + 32f + (string.IsNullOrEmpty(footer) ? 0f : 60f);
+            float gap = Mathf.Clamp((titleBottom - buttonsTop - stripHeight - height) / 3f, 20f, 72f);
+            float stripTop = titleBottom - gap;
             BuildStrip(flow, stripTop - stripHeight / 2f, stripHeight);
-            tableY = stripTop - stripHeight - 18f - height / 2f;
-            titleY = 478f;
+            tableY = stripTop - stripHeight - gap - height / 2f;
+            titleY = screenTop - topMargin - titleHeight / 2f;
         }
 
         Transform panel = UiStyle.Rounded(transform, "Panel", UiStyle.Glass, 0f, tableY, PanelWidth, height, UiStyle.PanelRadius).transform;

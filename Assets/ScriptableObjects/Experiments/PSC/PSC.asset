@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: PSC
   m_EditorClassIdentifier: Assembly-CSharp::ExperimentConfig
   code: PSC
-  title: Spacing study
+  title: Study 2
   requires:
   - PCX
   sessions:
