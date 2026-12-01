@@ -101,7 +101,7 @@ public class DataPipeline : MonoBehaviour
         return false;
     }
 
-    // The experiment is finished and its data stored: the completion code (until the participant has said it was entered on Prolific), the optional feedback box
+    // The experiment is finished and its data stored: the completion code (on the study that carries it), the optional feedback box
     // and the way back to the menu.
     public static void ShowStudyComplete() => Instance.ShowComplete();
 
@@ -112,11 +112,11 @@ public class DataPipeline : MonoBehaviour
         _notice = null;
         ExperimentConfig experiment = GameManager.ActiveExperiment;
         bool counts = experiment == null || experiment.CountsTowardTotal;                 // a practice experiment shows no points and no completion code
-        bool codeShown = counts && !ParticipantSession.CodeConfirmed;
+        bool codeShown = counts && MenuFlow.CarriesCode(experiment != null ? experiment.Code : null, ParticipantSession.Standings, ExperimentCatalog.Load());
         if (_feedback == null)
         {
             _feedback = CompletionScreen.Show(experiment != null ? experiment.Title : "Experiment",
-                counts ? _points : (float?)null, _completionCode, codeShown, MenuFlow.FinishNote(codeShown, counts),
+                counts ? _points : (float?)null, _completionCode, codeShown,
                 text => StartCoroutine(SendFeedback(text)), ReturnToMenu);
         }
     }

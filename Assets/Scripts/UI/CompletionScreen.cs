@@ -6,7 +6,7 @@ using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
 // The screen at the end of an experiment, and when a finished one is opened from the menu: its title, the points earned (for an experiment that counts), the
-// completion code (while it is still to be entered on Prolific), a note, an optional box for free-text feedback and the way back to the menu.
+// completion code (on the study that carries it, every time the screen is shown), an optional box for free-text feedback and the way back to the menu.
 // It only collects the feedback text: the caller sends it and reports back through SetStatus. The mouse is released for it (PointerLockGuard.Suspended).
 public class CompletionScreen : MonoBehaviour
 {
@@ -17,7 +17,7 @@ public class CompletionScreen : MonoBehaviour
     private TextMeshProUGUI _status;
     private Action<string> _onSend;
 
-    public static CompletionScreen Show(string title, float? points, string code, bool showCode, string note, Action<string> onSend, Action onMenu)
+    public static CompletionScreen Show(string title, float? points, string code, bool showCode, Action<string> onSend, Action onMenu)
     {
         Canvas canvas = UiStyle.Canvas("CompletionScreen", null, 5500);
         canvas.gameObject.AddComponent<GraphicRaycaster>();
@@ -28,7 +28,7 @@ public class CompletionScreen : MonoBehaviour
 
         PointerLockGuard.Suspended = true;
         var screen = canvas.gameObject.AddComponent<CompletionScreen>();
-        screen.Build(title, points, code, showCode, note, onSend, onMenu);
+        screen.Build(title, points, code, showCode, onSend, onMenu);
         return screen;
     }
 
@@ -38,7 +38,7 @@ public class CompletionScreen : MonoBehaviour
         _send.interactable = !sending;
     }
 
-    private void Build(string title, float? points, string code, bool showCode, string note, Action<string> onSend, Action onMenu)
+    private void Build(string title, float? points, string code, bool showCode, Action<string> onSend, Action onMenu)
     {
         _onSend = onSend;
         UiStyle.Backdrop(transform);
@@ -87,18 +87,8 @@ public class CompletionScreen : MonoBehaviour
             });
         }
 
-        // without the code row the feedback box moves up and takes its room; a note (what to do with the code, or where the bonus comes from) goes above it
-        bool hasNote = !string.IsNullOrEmpty(note);
+        // without the code row the feedback box moves up and takes its room
         float promptY = showCode ? 20f : 150f, boxY = showCode ? -80f : -10f, boxHeight = showCode ? 150f : 270f;
-        if (hasNote)
-        {
-            float noteY = showCode ? 52f : 172f;
-            TextMeshProUGUI noteText = UiStyle.Text(panel, "Note", note, UiStyle.Small, TextAlignmentOptions.TopLeft, 0f, noteY, 1180f, 60f, UiStyle.Ink);
-            noteText.textWrappingMode = TextWrappingModes.Normal;
-            promptY = showCode ? -24f : 100f;
-            boxY = showCode ? -104f : -40f;
-            boxHeight = showCode ? 110f : 210f;
-        }
 
         UiStyle.Text(panel, "Prompt", "Optional: tell us what you thought of the game", UiStyle.Small, TextAlignmentOptions.Left, 0f, promptY, 1180f, 36f, UiStyle.Muted);
         Image box = UiStyle.Rounded(panel, "Box", UiStyle.FieldGlass, 0f, boxY, 1180f, boxHeight, 16f);

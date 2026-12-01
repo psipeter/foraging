@@ -92,16 +92,25 @@ public class MenuFlow
         return flow;
     }
 
-    // What a finished study's screen says under the points (null: nothing): the code to enter on Prolific, or where the bonus comes from.
-    public static string FinishNote(bool codeShown, bool counts)
+    // Whether a finished study's screen shows the completion code: the first counted study carries the one shared code, and its screen shows it every time it is opened, as when
+    // the study finished. Without the server's standings (no data server) the code is shown until the participant has confirmed it.
+    public static bool CarriesCode(string code, IReadOnlyList<ExperimentStanding> standings, ExperimentCatalog catalog)
     {
-        if (!counts || ParticipantSession.CashedOut)
+        if (standings == null || standings.Count == 0)
         {
-            return null;
+            return !ParticipantSession.CodeConfirmed;
         }
 
-        return codeShown ? "Enter this code on Prolific now, then go back to the menu and press Continue."
-            : ParticipantSession.LoggedIn ? "Points are paid as bonus when you cash out from the menu." : null;
+        foreach (ExperimentStanding s in standings)
+        {
+            ExperimentConfig config = catalog != null ? catalog.Find(s.code) : null;
+            if (config == null || config.CountsTowardTotal)
+            {
+                return s.code == code;
+            }
+        }
+
+        return false;
     }
 
     // "Study B" and "Study C" -> "Studies B, C" (or "Studies B and C" with `joiner` " and "); one -> "Study B"; titles that are not "Study X" are joined as they are.
