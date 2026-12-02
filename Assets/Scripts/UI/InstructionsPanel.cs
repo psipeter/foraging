@@ -100,7 +100,9 @@ public class InstructionsPanel : MonoBehaviour
                 continue;                          // no pause is offered
             }
 
-            pairs.Add(colon < 0 ? part.Trim() : $"[{part.Substring(0, colon).Trim()}] {part.Substring(colon + 1).Trim()}");
+            string key = colon < 0 ? "" : part.Substring(0, colon).Trim();
+            string keys = key == "Mouse / Arrows" ? "[Mouse] or [Arrows]" : $"[{key}]";          // the look controls: a mouse chip and the arrow-key glyph
+            pairs.Add(colon < 0 ? part.Trim() : $"{keys} {part.Substring(colon + 1).Trim()}");
         }
 
         return string.Join("      ", pairs);

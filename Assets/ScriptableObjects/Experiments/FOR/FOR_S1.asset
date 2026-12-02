@@ -28,7 +28,7 @@ MonoBehaviour:
   selectionFruitSeconds: 0.05
   selectionLastSeconds: 10
   selectionMinBushes: 1
-  selectionText: Rank these bushes from most to least valuable
+  selectionText: Select the 5 most valuable bushes
   selectionSetSize: 5
   selectionArcSpan: 84
   selectionDistance: 16
@@ -61,12 +61,33 @@ MonoBehaviour:
   selectionStageTilt: 0
   selectionStageMargin: 4
   selectionStageWorldGray: 0.6
+  selectionStyle: wall
+  selectionCameraPitch: 40
+  selectionCameraDistance: 46
+  selectionCameraFov: 40
+  selectionCameraShift: 5
+  selectionMarker: ring
+  selectionRingColor: {r: 1, g: 1, b: 1, a: 1}
+  selectionTileRadius: 44
+  selectionGroundColor: {r: 0.36, g: 0.55, b: 0.24, a: 1}
+  selectionLightIntensity: 1.25
+  selectionLightPitchRange: {x: 38, y: 52}
+  selectionLightHeadingRange: {x: 70, y: 290}
+  selectionShadowStrength: 1
+  selectionAmbient: {r: 0.42, g: 0.44, b: 0.48, a: 1}
+  selectionCursorSpeed: 1
+  selectionCursorKeySpeed: 700
+  selectionPickScale: 1
+  selectionMissedSeconds: 30
+  selectionBlackSeconds: 0.5
   instructionsFile: Experiments/FOR/instructions_S1.txt
   sessionLabel: 
   hintsFile: 
   scoreCaptionForaging: 
   scoreCaptionSelection: 
   scoreNote: 
+  allowPause: 0
+  awayThresholdSeconds: 5
   controlsReminder: 
   controlsReminderOpacity: 0.35
   rewardFunction:
@@ -82,12 +103,22 @@ MonoBehaviour:
   uploadGraceSeconds: 4
   playerMoveSpeed: 11.25
   fruitHarvestDuration: 0.2
+  slideAroundBushes: 1
+  slideMinSpeedFraction: 0.5
   eyeHeight: 5.1
   cameraFieldOfView: 75
   cameraNearClip: 0.3
   lookDegreesPerCount: 0.022
   lookSensitivity: 2
   lookPitchLimit: 85
+  keyLookYawSpeed: 135
+  keyLookPitchSpeed: 90
+  filterMouseSpikes: 1
+  mouseMaxDegreesPerSecond: 1200
+  mouseSettleFrames: 2
+  lookSpeedStep: 1.25
+  lookSpeedMin: 0.25
+  lookSpeedMax: 4
   highlightRangeGap: 20
   highlightFullAngle: 25
   highlightFadeAngle: 45
@@ -105,7 +136,7 @@ MonoBehaviour:
   rimSelectedPower: 8
   harvestRingSizeDeg: 7
   spentTransitionDuration: 0.6
-  spentScale: 0.7
+  spentScale: 0.5
   spentTint: {r: 0.55, g: 0.5, b: 0.42, a: 1}
   fruitPopDuration: 0.15
   showHarvestHint: 1

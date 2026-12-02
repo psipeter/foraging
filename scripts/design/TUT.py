@@ -16,12 +16,15 @@ TEMPLATE_SESSION = "FOR_S1"             # copied only when the session has no as
 
 SECONDS = 150 if ALLOW_PAUSE else 120          # without the pause hint (its last 30 s) the tutorial is 30 s shorter
 TUT_SCHEDULE = {"selectionTimes.Array.size": 2, "selectionTimes.Array.data[0]": 30.0, "selectionTimes.Array.data[1]": 90.0, "selectionPoolSets": 2}      # the pilots' dense selection (design/FOR.py) played twice, at 30 s and 90 s (the time popups sit at 60 s, and with a pause hint at 120 s)
-CONTROLS_REMINDER = "Mouse: look. W / S: walk. Space: hold to harvest" + (". Escape: pause" if ALLOW_PAUSE else "")      # the bar at the bottom of the screen for the whole tutorial ("Key: action" pairs, `InstructionsPanel.FormatControls`)
+CONTROLS_REMINDER = "Mouse / Arrows: look. + / -: look sensitivity. W / S: walk. Space: hold to harvest" + (". Escape: pause" if ALLOW_PAUSE else "")      # the bar at the bottom of the screen for the whole tutorial ("Key: action" pairs, `InstructionsPanel.FormatControls`)
+TUT_SELECTION_TEXT = "Hover over a bush and press [Space] or [Click] to select the 5 most valuable bushes"      # the tutorial's selection banner (the pilots' is SELECTION_TEXT); [Key] becomes a key chip
 LABEL = "Tutorial"                      # the small blue line over every instruction screen and popup, and on the end screen
 
 INSTRUCTIONS = """Controls
 
 In this study, you gather **points** by harvesting fruit from bushes
+Use the [Mouse] or [Arrows] to look around
+Use [W] and [S] to move
 Walk up to a bush and hold [Space] to harvest it
 
 Press [Enter] to begin
@@ -37,15 +40,22 @@ HINTS = """# Tutorial hints. A block is a trigger line, then the popup: title, t
 #     Press [Enter] to continue
 #
 # Triggers (Assets/Scripts/UI/TutorialHints.cs; an unknown one is an error): bout n (a harvest that took fruit ends), patch_switch n (the nth qualifying patch leaving, as the selections count them),
-# selection_start n, selection_end n, time_left s (the first moment s foraging seconds or fewer are left; the clock pulses yellow while the hint is up). A waiting foraging hint holds back a selection hint behind it; after a resume, counts carry on from the highest hint of a trigger already shown.
+# selection_start n, selection_end n, time_elapsed s (the first moment s foraging seconds have passed), time_left s (the first moment s foraging seconds or fewer are left; the clock pulses yellow while the hint is up). A waiting foraging hint holds back a selection hint behind it; after a resume, counts carry on from the highest hint of a trigger already shown.
 # {points} is what the harvest that fired it earned.
+
+@time_elapsed 20
+Looking around
+
+You can control the **sensitivity** of the mouse with [+/-]
+The arrow keys always look at a fixed rate
+
+Press [Enter] to continue
 
 @bout 1
 Harvesting
 
 Harvesting this bush earned {points} points
 You can **stop** harvesting a bush anytime, or **return** to a bush later
-
 Try harvesting a different bush
 
 Press [Enter] to continue
@@ -55,7 +65,6 @@ Features
 
 Harvesting this bush earned {points} points
 A bush's **shape** and/or **color** determine how many points you get
-
 Try harvesting a few more bushes, then move to a new area
 
 Press [Enter] to continue
@@ -64,8 +73,9 @@ Press [Enter] to continue
 Selection
 
 **Select** the most valuable bushes based on what you learned
-**Click** a bush to select or unselect it
-Press [Space] to confirm your choices
+Move the cursor with the [Mouse] or [Arrows]
+Press [Space] or [Click] on a bush to select or unselect it
+Press [Enter] to confirm your choices
 
 Press [Enter] to continue
 
@@ -108,7 +118,7 @@ def instances():
                      {"sessionDuration": SECONDS, "instructionsFile": f"Experiments/{CODE}/instructions_S1.txt", "hintsFile": f"Experiments/{CODE}/hints_S1.txt", "sessionLabel": LABEL, "controlsReminder": CONTROLS_REMINDER,
                       "scoreCaptionForaging": "Points earned from harvesting bushes", "scoreCaptionSelection": "Points earned from selecting bushes",
                       "scoreNote": "**Payment** is based on total points earned",
-                      "isPractice": True, "crosshairRadius": CROSSHAIR_RADIUS, "crosshairRingSizeDeg": CROSSHAIR_RING_DEG, **FEEDBACK_FIELDS, "rewardFeedbackMax": float(c["feedback_max"]), **SELECTION_FIELDS, **{k: v for k, v in DENSE_SELECTION_FIELDS.items() if not k.startswith("selectionTimes")}, **TUT_SCHEDULE},
+                      "isPractice": True, "crosshairRadius": CROSSHAIR_RADIUS, "crosshairRingSizeDeg": CROSSHAIR_RING_DEG, **FEEDBACK_FIELDS, "rewardFeedbackMax": float(c["feedback_max"]), **SELECTION_FIELDS, **{k: v for k, v in DENSE_SELECTION_FIELDS.items() if not k.startswith("selectionTimes")}, **TUT_SCHEDULE, "selectionText": TUT_SELECTION_TEXT},
                      {"experiment": CODE, "index": 1, "cell": "tutorial", "tutorial": True, "knobs": c["knobs"], "world_seed": c["world_seed"], "calibrator": c["calibrator"], **valuemap.describe()})]
 
 

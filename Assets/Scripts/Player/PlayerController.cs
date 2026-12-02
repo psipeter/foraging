@@ -22,6 +22,8 @@ public class PlayerController : MonoBehaviour
     private bool _stationary;
     private bool _harvestHeld;
     private bool _harvestPressed;
+    private int _treeMask;
+    private const float SlideSkin = 0.05f;       // how far past this step the cast looks, so a bush is met before the physics contact is
 
     // Session end: no movement and no looking.
     public bool IsFrozen => _frozen;
@@ -40,6 +42,7 @@ public class PlayerController : MonoBehaviour
     {
         KeyEvents.Install();
         playerRigidbody = GetComponent<Rigidbody>();
+        _treeMask = LayerMask.GetMask("Tree");
         if (cameraController == null)
         {
             cameraController = GetComponent<CameraController>();
@@ -94,6 +97,11 @@ public class PlayerController : MonoBehaviour
         float yaw = cameraController != null ? cameraController.Yaw : 0f;
         Vector3 desiredVelocity = Quaternion.Euler(0f, yaw, 0f) * new Vector3(0f, 0f, forward) * moveSpeed;
 
+        if (sessionConfig != null && sessionConfig.SlideAroundBushes && (desiredVelocity.x != 0f || desiredVelocity.z != 0f))
+        {
+            desiredVelocity = SlideAroundBushes(currentPos, desiredVelocity, sessionConfig.SlideMinSpeedFraction);
+        }
+
         // Mountains are unclimbable: refuse movement into non-walkable terrain, sliding along it when
         // one axis is still free. (Height is a raycast snap, so physics would not stop the player.)
         if (terrainManager != null && (desiredVelocity.x != 0f || desiredVelocity.z != 0f))
@@ -124,6 +132,53 @@ public class PlayerController : MonoBehaviour
         playerRigidbody.linearVelocity = v;
 
         SnapToGround(currentPos);
+    }
+
+    // A bush in the way: drop the part of the motion that goes into its canopy and keep the rest (a slide along the surface); a walk nearly straight at it would keep next to nothing,
+    // so it turns to the tangent on the side the bush's centre is not (to the right when dead centre) at no less than `minFraction` of the speed. Two casts, for a second bush met on the slide.
+    private Vector3 SlideAroundBushes(Vector3 at, Vector3 velocity, float minFraction)
+    {
+        Vector3 scale = transform.lossyScale;
+        float radius = _capsuleCollider.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z));
+        float half = Mathf.Max(0f, _capsuleCollider.height * Mathf.Abs(scale.y) * 0.5f - radius);
+        Vector3 centre = at + Vector3.Scale(_capsuleCollider.center, scale);
+        float speed = velocity.magnitude;
+        for (int pass = 0; pass < 2; pass++)
+        {
+            Vector3 heading = velocity.normalized;
+            float distance = velocity.magnitude * Time.fixedDeltaTime + SlideSkin;
+            if (!Physics.CapsuleCast(centre + Vector3.up * half, centre - Vector3.up * half, radius, heading, out RaycastHit hit, distance, _treeMask, QueryTriggerInteraction.Ignore))
+            {
+                break;
+            }
+
+            Vector3 normal = new Vector3(hit.normal.x, 0f, hit.normal.z);
+            if (normal.sqrMagnitude < 1e-6f || Vector3.Dot(velocity, normal) >= 0f)
+            {
+                break;
+            }
+
+            normal.Normalize();
+            Vector3 slide = velocity - normal * Vector3.Dot(velocity, normal);
+            float least = speed * minFraction;
+            if (slide.magnitude < least * 1.0001f)
+            {
+                Vector3 tangent = new Vector3(-normal.z, 0f, normal.x);
+                Vector3 toBush = hit.collider.transform.position - at;
+                float centreSide = velocity.z * toBush.x - velocity.x * toBush.z;      // > 0: the bush's centre is to the right of the heading
+                Vector3 right = new Vector3(velocity.z, 0f, -velocity.x);
+                if (Vector3.Dot(tangent, right) * (centreSide > 0f ? 1f : -1f) > 0f)
+                {
+                    tangent = -tangent;
+                }
+
+                slide = tangent.normalized * least;
+            }
+
+            velocity = slide;
+        }
+
+        return velocity;
     }
 
     private void SnapToGround(Vector3 at)

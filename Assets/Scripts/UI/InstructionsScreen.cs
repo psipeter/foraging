@@ -10,6 +10,7 @@ public class InstructionsScreen : MonoBehaviour
 {
     private const float PanelWidth = 1640f;
     private const float BodySize = 36f;
+    private const float LineSpacing = 36f;            // extra space between the body's lines, in TextMeshPro units (it grows with the text size): enough that the key chips of one line clear those of the next
 
     public const float FadeIn = 0.25f;              // the entrance of a screen (ScoreScreen uses it too, through Enter)
     private const float StartScale = 0.96f, Rise = 20f, FadeOut = 0.2f, Stagger = 0.08f, EndScale = 0.97f;
@@ -66,10 +67,11 @@ public class InstructionsScreen : MonoBehaviour
         titleHeight = Mathf.Max(titleHeight, titleMeasure.GetPreferredValues(title, textWidth, 0f).y + 14f);       // a title of two or more lines gets the room
         Destroy(titleMeasure.gameObject);
         body = UiStyle.Chips(body.Trim());
+        body = System.Text.RegularExpressions.Regex.Replace(body, @"\n(?:[ \t]*\n)+", "\n");          // no blank lines in the body: the lines are spaced evenly (and already far enough apart for the key chips)
         TextMeshProUGUI measure = UiStyle.Text(_root.transform, "Measure", body, BodySize, bodyAlign, 0f, 0f, textWidth, 100f, UiStyle.Ink);
         measure.richText = true;
         measure.textWrappingMode = TextWrappingModes.Normal;
-        measure.lineSpacing = 8f;
+        measure.lineSpacing = LineSpacing;
         float bodyHeight = measure.GetPreferredValues(body, textWidth, 0f).y + 12f;
         Destroy(measure.gameObject);
 
@@ -95,7 +97,7 @@ public class InstructionsScreen : MonoBehaviour
         TextMeshProUGUI text = UiStyle.Text(panel, "Body", body, BodySize, bodyAlign, 0f, y - bodyHeight / 2f, textWidth, bodyHeight, UiStyle.Ink);
         text.richText = true;
         text.textWrappingMode = TextWrappingModes.Normal;
-        text.lineSpacing = 8f;
+        text.lineSpacing = LineSpacing;
         Part(text, Stagger);
         y -= bodyHeight + 28f;
         Part(UiStyle.Rounded(panel, "Rule", new Color(1f, 1f, 1f, 0.16f), 0f, y, textWidth, 2f, 1f), 2f * Stagger);

@@ -7,15 +7,22 @@
 #     Press [Enter] to continue
 #
 # Triggers (Assets/Scripts/UI/TutorialHints.cs; an unknown one is an error): bout n (a harvest that took fruit ends), patch_switch n (the nth qualifying patch leaving, as the selections count them),
-# selection_start n, selection_end n, time_left s (the first moment s foraging seconds or fewer are left; the clock pulses yellow while the hint is up). A waiting foraging hint holds back a selection hint behind it; after a resume, counts carry on from the highest hint of a trigger already shown.
+# selection_start n, selection_end n, time_elapsed s (the first moment s foraging seconds have passed), time_left s (the first moment s foraging seconds or fewer are left; the clock pulses yellow while the hint is up). A waiting foraging hint holds back a selection hint behind it; after a resume, counts carry on from the highest hint of a trigger already shown.
 # {points} is what the harvest that fired it earned.
+
+@time_elapsed 20
+Looking around
+
+You can control the **sensitivity** of the mouse with [+/-]
+The arrow keys always look at a fixed rate
+
+Press [Enter] to continue
 
 @bout 1
 Harvesting
 
 Harvesting this bush earned {points} points
 You can **stop** harvesting a bush anytime, or **return** to a bush later
-
 Try harvesting a different bush
 
 Press [Enter] to continue
@@ -25,7 +32,6 @@ Features
 
 Harvesting this bush earned {points} points
 A bush's **shape** and/or **color** determine how many points you get
-
 Try harvesting a few more bushes, then move to a new area
 
 Press [Enter] to continue
@@ -34,8 +40,9 @@ Press [Enter] to continue
 Selection
 
 **Select** the most valuable bushes based on what you learned
-**Click** a bush to select or unselect it
-Press [Space] to confirm your choices
+Move the cursor with the [Mouse] or [Arrows]
+Press [Space] or [Click] on a bush to select or unselect it
+Press [Enter] to confirm your choices
 
 Press [Enter] to continue
 

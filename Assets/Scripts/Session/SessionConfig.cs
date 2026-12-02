@@ -138,6 +138,8 @@ public class SessionConfig : ScriptableObject
     [SerializeField] private Color selectionAmbient = new Color(0.42f, 0.44f, 0.48f);
     [Tooltip("Pixels the minigame's cursor moves per count of mouse movement (the mouse stays captured; the cursor is drawn by the game).")]
     [SerializeField] private float selectionCursorSpeed = 1f;
+    [Tooltip("Pixels per second the minigame's cursor moves under the arrow keys, alongside the mouse ([Enter] picks like a click).")]
+    [SerializeField] private float selectionCursorKeySpeed = 700f;
     [Tooltip("A click hits a bush if it lands on its visible canopy (above the ground) enlarged by this factor; 1 is the canopy exactly.")]
     [SerializeField] private float selectionPickScale = 1f;
     [Tooltip("The missed window: when the participant was away (a hidden tab or another window, with allowPause off), a selection that fell due counts as missed entirely, and is skipped, if at least this many seconds of the away time passed after it fell due; shorter and it begins when they return (AwayCatchUp, SelectionBreak.CatchUp). Before it was selectionMaxWait + selectionSeconds (55 s).")]
@@ -180,6 +182,10 @@ public class SessionConfig : ScriptableObject
     [Header("Player")]
     [SerializeField] private float playerMoveSpeed = 5f;
     [SerializeField] private float fruitHarvestDuration = 0.8f;
+    [Tooltip("The player slides around a bush that blocks the way instead of stopping against it: the motion into the canopy is dropped, and a walk straight at a bush goes round it on the side the bush's centre is not. Off = the physics engine alone resolves the contact (a head-on walk stalls).")]
+    [SerializeField] private bool slideAroundBushes = true;
+    [Tooltip("Slide only: the least speed a slide keeps, as a fraction of the walking speed, so a walk nearly head-on at a bush still goes round it at a useful pace.")]
+    [Range(0f, 1f)] [SerializeField] private float slideMinSpeedFraction = 0.5f;
 
     [Header("First-Person Camera")]
     [Tooltip("Eye height above the terrain surface (world units).")]
@@ -192,6 +198,19 @@ public class SessionConfig : ScriptableObject
     [Tooltip("Player-facing sensitivity multiplier (the value a settings slider will eventually edit).")]
     [SerializeField] private float lookSensitivity = 2f;
     [SerializeField] private float lookPitchLimit = 85f;
+    [Tooltip("The arrow keys turn the view (left/right) at this many degrees per second, alongside the mouse, which stays active.")]
+    [SerializeField] private float keyLookYawSpeed = 135f;
+    [Tooltip("The arrow keys tilt the view (up/down) at this many degrees per second.")]
+    [SerializeField] private float keyLookPitchSpeed = 90f;
+    [Tooltip("Reject a frame's whole mouse movement when it implies a turn faster than this many degrees per second at the base sensitivity (some browsers and laptops send single huge deltas; MouseFilter). Genuine fast sweeps were up to about 1,300 in the pilots. Off = every delta is used.")]
+    [SerializeField] private bool filterMouseSpikes = true;
+    [SerializeField] private float mouseMaxDegreesPerSecond = 1200f;
+    [Tooltip("Frames of mouse movement dropped after a gap in use (the mouse came back, the game resumed), since the movement that comes with a return can hold a stale jump.")]
+    [SerializeField] private int mouseSettleFrames = 2;
+    [Tooltip("[-] and [+] change the participant's look speed (a multiplier on the mouse look and the selection cursor) by this factor per press, between the limits; 1 is the configured sensitivity.")]
+    [SerializeField] private float lookSpeedStep = 1.25f;
+    [SerializeField] private float lookSpeedMin = 0.25f;
+    [SerializeField] private float lookSpeedMax = 4f;
 
     [Header("Harvest")]
     [Tooltip("Gradual glow starts this far (horizontal, from the canopy edge) and reaches full strength at the harvest range.")]
@@ -227,7 +246,7 @@ public class SessionConfig : ScriptableObject
     [Tooltip("An exhausted bush stays as a landmark and obstacle, easing into its 'spent' look over this long.")]
     [SerializeField] private float spentTransitionDuration = 0.6f;
     [Tooltip("Spent bush: uniform scale multiplier (uniform, so canopy aspect ratio - the shape channel - is preserved). The blocking collider shrinks to match.")]
-    [SerializeField] private float spentScale = 0.7f;
+    [SerializeField] private float spentScale = 0.5f;
     [Tooltip("Spent bush: color multiplied onto the canopy. A drab warm gray reads as dormant; keep it subtle.")]
     [SerializeField] private Color spentTint = new Color(0.55f, 0.5f, 0.42f);
     [SerializeField] private float fruitPopDuration = 0.15f;
@@ -491,6 +510,7 @@ public class SessionConfig : ScriptableObject
     public float SelectionShadowStrength => selectionShadowStrength;
     public Color SelectionAmbient => selectionAmbient;
     public float SelectionCursorSpeed => selectionCursorSpeed;
+    public float SelectionCursorKeySpeed => selectionCursorKeySpeed;
     public float SelectionPickScale => selectionPickScale;
     public float SelectionMissedSeconds => selectionMissedSeconds;
     public float SelectionBlackSeconds => selectionBlackSeconds;
@@ -559,6 +579,8 @@ public class SessionConfig : ScriptableObject
     public int TargetFrameRate => targetFrameRate;
     public float UploadGraceSeconds => uploadGraceSeconds;
     public float PlayerMoveSpeed => playerMoveSpeed;
+    public bool SlideAroundBushes => slideAroundBushes;
+    public float SlideMinSpeedFraction => slideMinSpeedFraction;
     public float FruitHarvestDuration => fruitHarvestDuration;
     public float RewardStd => rewardStd;
     public Vector2 ShapeRange => shapeRange;
@@ -652,6 +674,15 @@ public class SessionConfig : ScriptableObject
     public float LookDegreesPerCount => lookDegreesPerCount;
     public float LookSensitivity => lookSensitivity;
     public float LookPitchLimit => lookPitchLimit;
+    public float KeyLookYawSpeed => keyLookYawSpeed;
+    public float KeyLookPitchSpeed => keyLookPitchSpeed;
+    public bool FilterMouseSpikes => filterMouseSpikes;
+    public int MouseSettleFrames => mouseSettleFrames;
+    // The spike filter's allowance as mouse counts per second: the degrees per second over the base degrees per count.
+    public float MaxMouseCountsPerSecond => mouseMaxDegreesPerSecond / Mathf.Max(lookDegreesPerCount * lookSensitivity, 1e-6f);
+    public float LookSpeedStep => lookSpeedStep;
+    public float LookSpeedMin => lookSpeedMin;
+    public float LookSpeedMax => lookSpeedMax;
 
     public float HarvestRangeGap(float canopyRadius)
     {

@@ -126,9 +126,9 @@ public class SelectionBreak : MonoBehaviour
     private readonly Dictionary<int, Tree> _setTrees = new Dictionary<int, Tree>();
     private int _setSize;
     private bool _checkOverdue;         // a resumed session: selections whose time is long past were skipped while the participant was away (see CatchUp)
-    private bool _confirmed;                // the minigame: [Space] was pressed with every pick made
+    private bool _confirmed;                // the minigame: [Enter] was pressed with every pick made
     private float _confirmTime = -1f;
-    private GameObject _confirmHint;        // the minigame's "Press [Space] to confirm" line
+    private GameObject _confirmHint;        // the minigame's "Press [Enter] to confirm" line
 
     // The break component for a session, or null when it has none (no breaks configured, no tiles in the world, no pool file).
     public static SelectionBreak Create(SessionConfig config, WorldData world, TreeGenerator treeGenerator, PlayerController player, CameraController camera,
@@ -686,7 +686,7 @@ public class SelectionBreak : MonoBehaviour
         _harvest.RefreshTrees();
     }
 
-    // A click on a picked bush takes the pick back (the later picks keep their order); [Space] with every pick made ends the set.
+    // [Space] on a picked bush takes the pick back (the later picks keep their order); [Enter] with every pick made ends the set.
     private void HandleStageUnpick(Tree tree)
     {
         int index = tree != null ? _picks.IndexOf(tree.treeId) : -1;
@@ -717,7 +717,7 @@ public class SelectionBreak : MonoBehaviour
         }
     }
 
-    // "Selected n / k", and in the minigame the line that says [Space] confirms once all k are picked.
+    // "Selected n / k", and in the minigame the line that says [Enter] confirms once all k are picked.
     private void UpdateCounter()
     {
         if (_counterText != null)
@@ -1208,8 +1208,11 @@ public class SelectionBreak : MonoBehaviour
             rect.offsetMin = Vector2.zero;
             rect.offsetMax = Vector2.zero;
             Color plate = new Color(0.06f, 0.067f, 0.09f, 0.55f);
-            TextMeshProUGUI banner = UiStyle.Label(_hud.transform, "Banner", _config.SelectionText, 32f, TextAlignmentOptions.Center, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), Color.white);
-            UiStyle.HudPlate(banner, new Vector2(0f, -64f), new Vector2(1100f, 64f), 32f, plate, "BannerPlate");
+            string bannerText = UiStyle.Chips(_config.SelectionText);          // [Key] in the text is a key chip
+            TextMeshProUGUI banner = UiStyle.Label(_hud.transform, "Banner", bannerText, 32f, TextAlignmentOptions.Center, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), Color.white);
+            banner.font = UiStyle.BoldFont != null ? UiStyle.BoldFont : banner.font;
+            float bannerWidth = Mathf.Clamp(banner.GetPreferredValues(bannerText, 4000f, 0f).x + 100f, 560f, 1700f);          // the plate is as wide as its line
+            UiStyle.HudPlate(banner, new Vector2(0f, -64f), new Vector2(bannerWidth, 64f), 32f, plate, "BannerPlate");
             _counterText = Dense ? UiStyle.Label(_hud.transform, "Counter", "", 46f, TextAlignmentOptions.Center, new Vector2(1f, 1f), new Vector2(1f, 1f), Color.white) : null;
             if (_counterText != null)
             {
@@ -1219,7 +1222,7 @@ public class SelectionBreak : MonoBehaviour
             if (Minigame)
             {
                 HintPill confirm = HintPill.Create(_hud.transform, "ConfirmHint", 140f);          // where "Hold Space to harvest" is
-                confirm.Show("Press [Space] to confirm");
+                confirm.Show("Press [Enter] to confirm");
                 _confirmHint = confirm.gameObject;
                 _confirmHint.SetActive(false);
             }

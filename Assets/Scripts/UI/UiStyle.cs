@@ -43,7 +43,7 @@ public static class UiStyle
     public static string Chips(string text)
     {
         string bold = System.Text.RegularExpressions.Regex.Replace(text, @"\*\*(.+?)\*\*", $"<b><color=#{ColorUtility.ToHtmlStringRGB(Emphasis)}>$1</color></b>");
-        return System.Text.RegularExpressions.Regex.Replace(bold, @"\[([^\]]+)\]", m => Chip(m.Groups[1].Value));
+        return System.Text.RegularExpressions.Regex.Replace(bold, @"\[([^\]]+)\]", m => m.Groups[1].Value == "Arrows" ? ArrowGlyph.Tag + "<space=10>" : Chip(m.Groups[1].Value));
     }
 
     private static TMP_FontAsset _font, _display, _bold;
@@ -64,6 +64,7 @@ public static class UiStyle
         }
 
         text.fontSize = size;
+        text.spriteAsset = ArrowGlyph.Asset;          // [Arrows] in a text is the inline arrow-key glyph
     }
 
     // A full-screen overlay canvas, scaled from the reference resolution, drawn above everything of a lower `sortingOrder`.

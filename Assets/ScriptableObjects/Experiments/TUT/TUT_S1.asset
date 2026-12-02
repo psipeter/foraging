@@ -28,7 +28,8 @@ MonoBehaviour:
   selectionFruitSeconds: 0.05
   selectionLastSeconds: 10
   selectionMinBushes: 1
-  selectionText: Click the 5 most valuable bushes.
+  selectionText: Hover over a bush and press [Space] or [Click] to select the 5 most
+    valuable bushes
   selectionSetSize: 5
   selectionArcSpan: 84
   selectionDistance: 16
@@ -78,6 +79,7 @@ MonoBehaviour:
   selectionShadowStrength: 1
   selectionAmbient: {r: 0.42, g: 0.44, b: 0.48, a: 1}
   selectionCursorSpeed: 1
+  selectionCursorKeySpeed: 700
   selectionPickScale: 1
   selectionMissedSeconds: 30
   selectionBlackSeconds: 0.5
@@ -89,7 +91,8 @@ MonoBehaviour:
   scoreNote: '**Payment** is based on total points earned'
   allowPause: 0
   awayThresholdSeconds: 5
-  controlsReminder: 'Mouse: look. W / S: walk. Space: hold to harvest'
+  controlsReminder: 'Mouse / Arrows: look. + / -: look sensitivity. W / S: walk.
+    Space: hold to harvest. Escape: pause'
   controlsReminderOpacity: 0.35
   rewardFunction:
     bumps:
@@ -104,12 +107,22 @@ MonoBehaviour:
   uploadGraceSeconds: 4
   playerMoveSpeed: 11.25
   fruitHarvestDuration: 0.2
+  slideAroundBushes: 1
+  slideMinSpeedFraction: 0.5
   eyeHeight: 5.1
   cameraFieldOfView: 75
   cameraNearClip: 0.3
   lookDegreesPerCount: 0.022
   lookSensitivity: 2
   lookPitchLimit: 85
+  keyLookYawSpeed: 135
+  keyLookPitchSpeed: 90
+  filterMouseSpikes: 1
+  mouseMaxDegreesPerSecond: 1200
+  mouseSettleFrames: 2
+  lookSpeedStep: 1.25
+  lookSpeedMin: 0.25
+  lookSpeedMax: 4
   highlightRangeGap: 20
   highlightFullAngle: 25
   highlightFadeAngle: 45
@@ -127,7 +140,7 @@ MonoBehaviour:
   rimSelectedPower: 8
   harvestRingSizeDeg: 7
   spentTransitionDuration: 0.6
-  spentScale: 0.7
+  spentScale: 0.5
   spentTint: {r: 0.55, g: 0.5, b: 0.42, a: 1}
   fruitPopDuration: 0.15
   showHarvestHint: 1

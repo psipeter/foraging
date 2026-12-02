@@ -1,6 +1,8 @@
 Controls
 
 In this study, you gather **points** by harvesting fruit from bushes
+Use the [Mouse] or [Arrows] to look around
+Use [W] and [S] to move
 Walk up to a bush and hold [Space] to harvest it
 
 Press [Enter] to begin

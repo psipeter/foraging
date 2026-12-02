@@ -161,7 +161,7 @@ One line per directory; the file-by-file description is `docs/CODEMAP.md`. **Kee
 - `.claude/` — agents (simplifier, red-team, arbiter) and the adversarial-review skill.
 - `scripts/` (Python, `./venv/bin/python`; `venv/` and `worlds/` gitignored) in groups:
   worlds (`world.py`, `tiles.py`, `selection.py`, `value_maps.py`, `factors.py`, `cells.py`, `design/`, `build_experiment.py`);
-  logged data (`replay.py`, `visibility.py`, `rundata.py`, `human_data.py`, `validate_run.py`, `trajectory_codec.py`);
+  logged data (`replay.py`, `visibility.py`, `rundata.py`, `human_data.py`, `validate_run.py`, `trajectory_codec.py`, `look_input.py`);
   simulator and agents (`sim.py`, `perception.py`, `costs.py`, `agents.py`, `specs.py`, `battery.py`, `results.py`, `analysis.py`, `plots.py`, `fingerprint.py`, `patch_foraging.py`, `agent_benchmark.py`, `pilot_report.py`);
   online and deployment (`database.py`, `server_*.py`, `load_test.py`, `webgl_smoke.mjs`, `deploy_webgl.sh`, `perf_*`);
   tests and review (`test_*.py`, `run_tests.py`, `conftest.py`, `synthetic.py`, `fixtures/`, `mutation_check.py`).

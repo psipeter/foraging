@@ -124,6 +124,7 @@ public class HarvestManager : MonoBehaviour
 
         if (_suspended)
         {
+            playerController.ConsumeHarvestPress();         // a [Space] pressed on the selection stage (it picks there) must not start a harvest when the world returns
             FocusTreeId = -1;
             FocusFill = -1f;
             SetHint(HarvestHint.None);

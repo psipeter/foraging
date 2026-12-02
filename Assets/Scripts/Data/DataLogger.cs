@@ -27,6 +27,10 @@ public class DataLogger : MonoBehaviour
     private const int KeyForward = 1;
     private const int KeyBack = 2;
     private const int KeyHarvest = 4;
+    private const int KeyArrowLeft = 8;          // the arrow keys (look, and the selection cursor), as ArrowKeys reads them
+    private const int KeyArrowRight = 16;
+    private const int KeyArrowUp = 32;
+    private const int KeyArrowDown = 64;
 
     private const float EventFlushSeconds = 1f;
     private const float OnlineTrajectoryFlushSeconds = 5f;     // fewer, larger uploads for the server; the local copy flushes often so a crash loses little
@@ -73,6 +77,8 @@ public class DataLogger : MonoBehaviour
         HarvestManager.OnFruitRewarded += HandleFruitRewarded;
         HarvestManager.OnHarvestConeChanged += HandleConeChanged;
         SunController.OnSessionEnd += HandleSessionEnd;
+        MouseFilter.OnRejected += HandleMouseSpike;
+        LookSpeed.OnChanged += HandleLookSpeed;
     }
 
     private void OnDisable()
@@ -82,6 +88,8 @@ public class DataLogger : MonoBehaviour
         HarvestManager.OnFruitRewarded -= HandleFruitRewarded;
         HarvestManager.OnHarvestConeChanged -= HandleConeChanged;
         SunController.OnSessionEnd -= HandleSessionEnd;
+        MouseFilter.OnRejected -= HandleMouseSpike;
+        LookSpeed.OnChanged -= HandleLookSpeed;
         FinalizeLog();
     }
 
@@ -121,10 +129,29 @@ public class DataLogger : MonoBehaviour
             }
         }
 
+        LogEvent("look_sensitivity", payload: Json.Obj(("multiplier", LookSpeed.Multiplier), ("source", "start")));        // the participant's mouse look speed (LookSpeed) as the session begins
         LogEvent("graphics", payload: Json.Obj(("device", SystemInfo.graphicsDeviceName), ("api", SystemInfo.graphicsDeviceType.ToString()),
             ("memory_mb", SystemInfo.graphicsMemorySize)));      // slow-session reports: was the browser drawing on a GPU?
 
         Flush();
+    }
+
+    // A mouse movement MouseFilter rejected as impossible (the raw counts and the frame time). The first MaxSpikeEvents of a session are logged one by one; the total goes in `look_spike_total` at the end.
+    private const int MaxSpikeEvents = 300;
+    private int _spikes;
+
+    private void HandleMouseSpike(Vector2 counts, float dt, string source)
+    {
+        _spikes++;
+        if (_spikes <= MaxSpikeEvents)
+        {
+            LogEvent("look_spike", payload: Json.Obj(("dx", counts.x), ("dy", counts.y), ("dt", dt), ("source", source)));
+        }
+    }
+
+    private void HandleLookSpeed(float multiplier, string source)
+    {
+        LogEvent("look_sensitivity", payload: Json.Obj(("multiplier", multiplier), ("source", source)));
     }
 
     // This session continues one the participant left: sequence numbers and the clock carry on from what the server holds, and
@@ -242,6 +269,8 @@ public class DataLogger : MonoBehaviour
 
             Vector2 move = playerController.MoveInput;
             int keys = (move.y > 0.01f ? KeyForward : 0) | (move.y < -0.01f ? KeyBack : 0) | (playerController.HarvestHeld ? KeyHarvest : 0);
+            Vector2 arrows = ArrowKeys.Axis;
+            keys |= (arrows.x < 0f ? KeyArrowLeft : 0) | (arrows.x > 0f ? KeyArrowRight : 0) | (arrows.y > 0f ? KeyArrowUp : 0) | (arrows.y < 0f ? KeyArrowDown : 0);
 
             _pendingFrames.Add(FrameQ.From(_t, p.x, p.z, yaw, pitch, keys));
         }
@@ -406,6 +435,11 @@ public class DataLogger : MonoBehaviour
         {
             _finalized = true;          // the scene is being replaced to continue another session: this one's rows are discarded
             return;
+        }
+
+        if (_spikes > 0)
+        {
+            LogEvent("look_spike_total", payload: Json.Obj(("n", _spikes)));
         }
 
         LogEvent("session_end", runningTotal: _lastRunningTotal,

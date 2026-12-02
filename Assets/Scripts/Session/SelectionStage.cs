@@ -31,7 +31,7 @@ public class SelectionStage : MonoBehaviour
 
     public event Action<Tree> OnPick;
     public event Action<Tree> OnUnpick;
-    public event Action OnConfirm;                 // [Space] with every pick made
+    public event Action OnConfirm;                 // [Enter] with every pick made
 
     private SessionConfig _config;
     private Camera _main;
@@ -49,6 +49,7 @@ public class SelectionStage : MonoBehaviour
     private readonly HashSet<Tree> _picked = new HashSet<Tree>();
     private Tree _hover;
     private Vector2 _position;
+    private readonly MouseFilter _filter = new MouseFilter("cursor");
     private bool _picking;
     private int _target;
     private bool _fogWas;
@@ -550,7 +551,7 @@ public class SelectionStage : MonoBehaviour
         _black.gameObject.SetActive(target > 0f);
     }
 
-    // Clicks on these bushes pick them (up to `target`) or, on a picked one, unpick it, and [Space] confirms once `target` are picked, until EndPicking.
+    // [Space] or a click on the bush under the cursor (moved by the mouse or the arrow keys) picks it (up to `target`) or, on a picked one, unpicks it, and [Enter] confirms once `target` are picked, until EndPicking.
     public void BeginPicking(IEnumerable<Tree> trees, int target)
     {
         _target = target;
@@ -586,7 +587,7 @@ public class SelectionStage : MonoBehaviour
             return;
         }
 
-        _position += mouse.delta.ReadValue() * _config.SelectionCursorSpeed;
+        _position += _filter.Apply(_config, mouse.delta.ReadValue(), Time.deltaTime) * (_config.SelectionCursorSpeed * LookSpeed.Multiplier) + ArrowKeys.Axis * (_config.SelectionCursorKeySpeed * Time.deltaTime);       // the mouse and the arrow keys both move the cursor
         _position.x = Mathf.Clamp(_position.x, 0f, Screen.width);
         _position.y = Mathf.Clamp(_position.y, 0f, Screen.height);
         PlaceCursor();
@@ -603,7 +604,8 @@ public class SelectionStage : MonoBehaviour
             }
         }
 
-        if (_hover != null && mouse.leftButton.wasPressedThisFrame)
+        Keyboard keyboard = Keyboard.current;
+        if (_hover != null && ((keyboard != null && keyboard.spaceKey.wasPressedThisFrame) || mouse.leftButton.wasPressedThisFrame))       // [Space] or a click picks or unpicks the bush under the cursor, whether the mouse or the arrow keys put it there
         {
             Tree clicked = _hover;
             if (_picked.Remove(clicked))
@@ -625,7 +627,7 @@ public class SelectionStage : MonoBehaviour
             }
         }
 
-        if (_picked.Count == _target && Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame)
+        if (_picked.Count == _target && keyboard != null && (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame))
         {
             OnConfirm?.Invoke();
         }

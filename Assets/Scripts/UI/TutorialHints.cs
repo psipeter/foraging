@@ -19,6 +19,7 @@ using UnityEngine.InputSystem;
 //   selection_start     the nth selection (selection break), a quarter second after the bushes of its first set have grown (the hint pauses the set's countdown)
 //   selection_end       the nth selection (selection break), as it ends
 //                       A hint whose prompt line names [Escape] ("Press [Escape] to pause") ends when the participant pauses: in a browser, when they have clicked back in after the pause; elsewhere, at the key.
+//   time_elapsed        `@time_elapsed 20`: the first moment 20 foraging seconds have passed (not during a selection break)
 //   time_left           `@time_left 60`: the first moment 60 foraging seconds or fewer are left (not during a selection break); the session clock pulses yellow while the hint is up
 // Foraging triggers (`bout`, `patch_switch`) are ignored while a selection break is running. A foraging hint waiting in the queue holds back a selection hint behind it (the queue is in order).
 // Each shown and dismissed hint is logged (`hint_shown`, `hint_dismissed`: id `trigger:n`, trigger, n). A resumed session skips the hints already shown (the server's `hints_shown`), and a trigger's
@@ -157,7 +158,7 @@ public class TutorialHints : MonoBehaviour
 
     private static readonly string[] Triggers =
     {
-        "bout", "patch_switch", "selection_start", "selection_end", "time_left",
+        "bout", "patch_switch", "selection_start", "selection_end", "time_left", "time_elapsed",
     };
 
     private void OnEnable()
@@ -244,6 +245,10 @@ public class TutorialHints : MonoBehaviour
             foreach (Hint hint in _hints)
             {
                 if (!hint.shown && hint.trigger == "time_left" && _sun.SessionTimeRemaining <= hint.n)
+                {
+                    Queue(hint);
+                }
+                else if (!hint.shown && hint.trigger == "time_elapsed" && _config.SessionDuration - _sun.SessionTimeRemaining >= hint.n)
                 {
                     Queue(hint);
                 }

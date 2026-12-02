@@ -12,6 +12,7 @@ public class CameraController : MonoBehaviour
     [SerializeField] private HarvestManager harvestManager;
 
     private ILookInput _lookInput;
+    private readonly MouseFilter _filter = new MouseFilter("look");
     private float _yaw;
     private float _pitch;
 
@@ -29,6 +30,7 @@ public class CameraController : MonoBehaviour
     {
         Cursor.visible = false;
         Cursor.lockState = CursorLockMode.Locked;
+        gameObject.AddComponent<LookSpeedKeys>().sessionConfig = sessionConfig;
 
         ApplyCameraSettings();
     }
@@ -72,7 +74,14 @@ public class CameraController : MonoBehaviour
             return;
         }
 
-        Vector2 delta = _lookInput.ReadLookDelta() * (sessionConfig.LookDegreesPerCount * sessionConfig.LookSensitivity);
+        Vector2 counts = _filter.Apply(sessionConfig, _lookInput.ReadLookDelta(), Time.deltaTime);       // a spike is dropped whole
+        Vector2 delta = counts * (sessionConfig.LookDegreesPerCount * sessionConfig.LookSensitivity * LookSpeed.Multiplier);
+        Vector2 arrows = ArrowKeys.Axis;       // the arrow keys turn the view at a fixed rate, alongside the mouse
+        if (arrows != Vector2.zero)
+        {
+            delta += new Vector2(arrows.x * sessionConfig.KeyLookYawSpeed, arrows.y * sessionConfig.KeyLookPitchSpeed) * Time.deltaTime;
+        }
+
         _yaw += ApplyHarvestResistance(delta.x);
         _pitch = Mathf.Clamp(_pitch - delta.y, -sessionConfig.LookPitchLimit, sessionConfig.LookPitchLimit);
         ApplyRotation();
