@@ -1,7 +1,7 @@
 Complexity (span and hold check, `pilot_report.PILOTS`)
   vary interaction: 0.092, 0.167, 0.400  span 0.308 (needs 0.3), rising: yes  -> ok
   hold gini: 0.550, 0.550, 0.550  spread 0.000 (tolerance 0.03)  -> ok
-Complexity: map Gini 0.550, 0.550, 0.550; bush Gini 0.550, 0.546, 0.547; interaction 0.092, 0.167, 0.400; nonlinearity 0.145, 0.510, 0.921
+Complexity: map Gini 0.550, 0.550, 0.550; bush Gini 0.550, 0.546, 0.546; interaction 0.092, 0.167, 0.400; nonlinearity 0.145, 0.510, 0.940
 Spacing (span and hold check, `pilot_report.PILOTS`)
   vary travel_time: a world metric (not read from the map; unchanged by the maps)
   hold gini: 0.500, 0.500, 0.500  spread 0.000 (tolerance 0.03)  -> ok

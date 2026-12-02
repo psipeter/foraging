@@ -351,7 +351,7 @@ def arrange_slots(count, set_size, rng):
 
 
 # --------------------------------------------------------------------------------------------------
-# The dense design: five 5x5 grids, one per selection (scripts/dense_grid.py plans them), picked best 5 of 25
+# The dense design: five 5x5 grids, one per selection (scripts/grid_schedule.py plans them), picked best 5 of 25
 # --------------------------------------------------------------------------------------------------
 
 GRID_N = 5
@@ -362,34 +362,21 @@ TOPK_PRESETS = ("even", "balanced", "diverse")
 
 def grid_slot_position(a, b, spacing, distance, flip_shape=False, flip_color=False):
     """The stage position (x to the right, z ahead, the player at the origin) of grid slot (a, b): the shape index a runs left to right, the colour index b near to far, the grid's middle `distance` ahead.
-    `flip_shape` / `flip_color` reverse that axis (shape right to left, colour far to near): the grid's orientation, see `grid_orientations`."""
+    `flip_shape` / `flip_color` reverse that axis (shape right to left, colour far to near): the grid's orientation, planned by `grid_schedule.orientations` (a flip of one or both axes every selection)."""
     a = GRID_N - 1 - a if flip_shape else a
     b = GRID_N - 1 - b if flip_color else b
     return np.array([(a - (GRID_N - 1) / 2.0) * spacing, distance + (b - (GRID_N - 1) / 2.0) * spacing])
 
 
-def grid_orientations(count, seed):
-    """The orientation of each of `count` grids, (flip_shape, flip_color): the four orientations in a seeded random order, again in a new random order when there are more grids than four (so the
-    best region of a grid does not always lie in the same part of the stage, and a participant must read the bushes, not the places)."""
-    rng = np.random.default_rng(int(seed))
-    order = []
-    while len(order) < count:
-        order += [(bool(o & 1), bool(o >> 1)) for o in rng.permutation(4)]
-    return order[:count]
-
-
 def dense_sets(params, count=None):
-    """The `count` (default one per selectionTimes entry, else 5) grids of the session's plan (`dense_grid.plan_session`), each as 25 bushes in the slot order a * 5 + b:
-    their (shape, colour) cells clipped to the unit square. Returns (list of per-set dicts with 'cells', 'plan'): the plan record has the peak index, the spacing, the ratio and the count inside."""
-    import dense_grid
+    """The `count` (default one per selectionTimes entry, else 5) grids of the session's plan (`grid_schedule.plan_session`, since 2026-12-02: both axes shrinking evenly, a constant colour:shape ratio, the peak
+    walking one row and/or column, an axis flipped every selection), each as 25 bushes in the slot order a * 5 + b: their (shape, colour) cells clipped to the unit square. Returns the per-set plan dicts
+    (cells, index, s, ratio, inside, flip_shape, flip_color, ...). `selectionGridPreset` is no longer read."""
+    import grid_schedule
     times = list(getattr(params, "selection_times", None) or [])
     count = int(count or len(times) or 5)
-    preset = str(getattr(params, "selection_grid_preset", "") or "balanced")
-    if preset not in TOPK_PRESETS:
-        raise ValueError(f"unknown selectionGridPreset {preset!r}: {TOPK_PRESETS}")
-    world, last_ratio = dense_grid.load_world(params.session_name)
-    plan_count = max(count, GRID_N)                                  # the planner is built for five selections: fewer (the tutorial's one) are the first grids of a five-selection plan
-    return dense_grid.plan_session(params.session_name, world, last_ratio, dense_grid.PRESETS[preset], plan_count)[:count]
+    plan_count = max(count, GRID_N)                                  # the planner is built for five selections: fewer (the tutorial's two) are the first grids of a five-selection plan
+    return grid_schedule.plan_session(params.session_name, plan_count)[:count]
 
 
 def top_k_values(values, k):
@@ -423,7 +410,7 @@ def paid_set_index(seed, count):
 # --------------------------------------------------------------------------------------------------
 
 def dense_pool(params, seed, rng_fruit):
-    """The pool file of the dense design: set s is the grid planned for selection s (25 bushes, ids s * 25 + slot), the positions the same lattice in every set but for its orientation (`grid_orientations`). Returns (sidecar, params)."""
+    """The pool file of the dense design: set s is the grid planned for selection s (25 bushes, ids s * 25 + slot), the positions the same lattice in every set but for its orientation (the plan's `flip_shape` / `flip_color`). Returns (sidecar, params)."""
     grids = dense_sets(params)
     count = len(grids)
     spacing, distance = float(getattr(params, "selection_grid_spacing", 7.0)), float(getattr(params, "selection_grid_distance", 18.0))
@@ -433,9 +420,8 @@ def dense_pool(params, seed, rng_fruit):
     n = count * size
     pos, shape, color, mois, radius, value = np.zeros((n, 2)), np.zeros(n), np.zeros(n), np.zeros(n), np.zeros(n), np.zeros(n)
     sets = []
-    orientations = grid_orientations(count, seed)
     for s, g in enumerate(grids):
-        flip_shape, flip_color = orientations[s]
+        flip_shape, flip_color = bool(g["flip_shape"]), bool(g["flip_color"])
         cells = np.clip(np.asarray(g["cells"], dtype=float), 0.0, 1.0)
         vals = np.asarray(REWARDS[stage_names(params)[2]](params.reward_function, cells[:, 0], cells[:, 1]), dtype=float)
         bushes = []

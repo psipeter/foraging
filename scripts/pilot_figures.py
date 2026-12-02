@@ -6,7 +6,7 @@
 `trends`: one row per experiment (Complexity PCX, Spacing PSC, Sparsity PSP), the three sessions' maps in columns (the fixed 0 to 9 fruit scale; a contour at half the peak; the world's bushes
 as dots: the world is generated with the map, so the dots are the bushes the participant would see), and a fourth panel with the descriptors across the three sessions (map Gini, bush Gini,
 interaction, nonlinearity, as plotted by `value_maps` and `factors.measure`); the text file adds the span-and-hold check of each pilot knob (`pilot_report.PILOTS`). The knob of each pilot is the solid line.
-`grids`: the dense 5x5 selection grids of `dense_grid.py`, five selections in columns, one row per experiment and session.
+`grids`: the dense 5x5 selection grids as `grid_schedule.py` plans them (since 2026-12-02: both axes shrinking to 75%, a constant colour:shape ratio, the peak walking one row and/or column, a dot's colour its value; the older mobility-and-count planner is `dense_grid.py`), five selections in columns, one row per experiment and session.
 """
 
 import argparse
@@ -18,6 +18,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 import dense_grid
+import grid_schedule
 import factors
 import pilot_report
 import sim
@@ -137,7 +138,7 @@ def main():
     if args.command == "trends":
         fig, text = trends_figure()
     else:
-        fig, text = dense_grid.figure([f"{c}_S{k}" for c, _, _ in EXPERIMENTS for k in (1, 2, 3)], 5, None)
+        fig, text = grid_schedule.figure([f"{c}_S{k}" for c, _, _ in EXPERIMENTS for k in (1, 2, 3)], 5, grid_schedule.ZOOM)
     fig.savefig(out, dpi=100)
     out.with_suffix(".txt").write_text(text + "\n")
     print(text)

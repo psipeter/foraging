@@ -173,3 +173,12 @@ def test_a_stretched_map_is_centred_where_asked_has_the_stated_gini_and_stretch_
     assert bump.width / bump.width_color == pytest.approx(aspect, rel=1e-6)
     flipped = vm.calibrate_map(0.5, None, "stretched", aspect=1.0 / aspect, at=(0.712, 0.288)).descriptors()          # shape and colour swapped, then shape reflected
     assert flipped["interaction"] == pytest.approx(d["interaction"], abs=2e-3) and flipped["nonlinearity"] == pytest.approx(d["nonlinearity"], abs=5e-3)
+
+
+def test_a_rotated_map_keeps_its_tilt_inside_the_angle_range_asked_and_a_diagonal_one_is_compact(monkeypatch):
+    monkeypatch.setitem(vm.SEARCH, "de_maxiter", 25)
+    monkeypatch.setitem(vm.SEARCH, "nm_maxiter", 60)
+    m = vm.calibrate_map(0.55, 0.40, "rotated", center=(0.4, 0.6), angle=(40.0, 50.0), seed=1, tol=(0.03, 0.03))
+    b, d = m.bumps[0], m.descriptors()
+    assert 40.0 - 1e-6 <= b.angle <= 50.0 + 1e-6 and abs(d["gini"] - 0.55) <= 0.03 and abs(d["interaction"] - 0.40) <= 0.03
+    assert max(b.width, b.width_color) / min(b.width, b.width_color) < 3.0 and d["fraction_above_half_max"] < 0.25      # compact: not the long thin ridge the full range can return

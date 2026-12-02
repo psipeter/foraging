@@ -58,7 +58,7 @@ public class MenuFlow
             "1  Tutorial",
             "2  " + first.title,
             state == State.SubmitCode ? "3  Submit code now" : state >= State.Optional ? "3  Submitted" : "3  Submit code",
-            state == State.CashedOut ? "4  Optional play" : "4  (optional) " + shorts,
+            state == State.CashedOut ? "4  Optional play" : "4  " + shorts,
             state == State.CashedOut ? "5  Cashed out" : "5  Cash out"
         };
         flow.Styles = state switch

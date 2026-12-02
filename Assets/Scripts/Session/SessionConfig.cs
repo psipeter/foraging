@@ -76,7 +76,7 @@ public class SessionConfig : ScriptableObject
     [FormerlySerializedAs("rankingGridSpacing")] [SerializeField] private float selectionGridSpacing = 7f;
     [Tooltip("Dense design: the distance from the player to the middle of the grid (world units, along the heading). Read by scripts/selection.py.")]
     [FormerlySerializedAs("rankingGridDistance")] [SerializeField] private float selectionGridDistance = 18f;
-    [Tooltip("Dense design: the preset of scripts/dense_grid.py that plans the five grids (even, balanced, diverse). Read by scripts/selection.py.")]
+    [Tooltip("No longer read (2026-12-02): the five grids are planned by scripts/grid_schedule.py, which has no presets. Kept so the assets keep their field.")]
     [FormerlySerializedAs("rankingGridPreset")] [SerializeField] private string selectionGridPreset = "balanced";
     [Tooltip("Dense design: points a selection is worth at most (the 'top_k' points mode: 100 x (picked sum - expected sum of a random pick) / (best sum - expected sum), from 0).")]
     [FormerlySerializedAs("rankingTopKPoints")] [SerializeField] private float selectionTopKPoints = 100f;

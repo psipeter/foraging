@@ -12,6 +12,8 @@ Agents: **mvt** is the marginal-value-theorem forager at the optimal long-run ra
 
 **What is varied.** The point-value map over the two visible features (shape, colour) is a single Gaussian bump, moved from a simple corner peak (S1, additive) to an axis-aligned peak away from the corner (S2, multiplicative) to a rotated ridge (S3, non-separable). The knob is how far the value of one feature depends on the other: interaction 0.09, 0.18, 0.40; nonlinearity 0.14, 0.43, 0.92. Held fixed: inequality of bush values (Gini 0.55), travel time (5 s) and the learner's expected points.
 
+> **2026-12-02: PCX_S3's map was replaced** by a compact Gaussian turned 46 degrees (interaction 0.40, nonlinearity 0.94, half-peak area 19%; DECISIONS, "PCX S3: a compact diagonal Gaussian"). The S3 column of the table below, and the sentences about S3, are from the old long ridge and have **not been re-run**; `PCX.txt` and `pilot_trends.png` are current.
+
 **Where to see it.** `docs/pilots/pilot_trends.png` (the three value maps with the world's bushes as dots, contour at half the peak, and the descriptors across sessions); `docs/pilots/PCX.txt` (numeric span-and-hold check); `docs/pilots/agents.md` (agent table).
 
 | | S1 additive | S2 multiplicative | S3 non-separable |

@@ -28,8 +28,7 @@ MonoBehaviour:
   selectionFruitSeconds: 0.05
   selectionLastSeconds: 10
   selectionMinBushes: 1
-  selectionText: Hover over a bush and press [Space] or [Click] to select the 5 most
-    valuable bushes
+  selectionText: Select the 5 most valuable bushes
   selectionSetSize: 5
   selectionArcSpan: 84
   selectionDistance: 16

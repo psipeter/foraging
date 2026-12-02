@@ -97,12 +97,12 @@ MonoBehaviour:
   controlsReminderOpacity: 0.35
   rewardFunction:
     bumps:
-    - centerShape: 0.49849534
-      centerColor: 0.585359
-      width: 0.8088192
-      widthColor: 0.13678361
-      angle: 21.248493
-      height: 6.5280466
+    - centerShape: 0.46060508
+      centerColor: 0.57134086
+      width: 0.30374473
+      widthColor: 0.15055153
+      angle: 46.4644
+      height: 7.9716563
   rewardStd: 0.6
   targetFrameRate: 120
   uploadGraceSeconds: 4
@@ -145,7 +145,7 @@ MonoBehaviour:
   spentTint: {r: 0.55, g: 0.5, b: 0.42, a: 1}
   fruitPopDuration: 0.15
   showHarvestHint: 1
-  rewardFeedbackMax: 7
+  rewardFeedbackMax: 8
   rewardSizeScaling: 1
   popupScale: 1.7
   popupExtraScale: 0.9
@@ -193,20 +193,20 @@ MonoBehaviour:
   layout: tiles
   assignment: tiles
   rewardStage: 
-  designJson: '{"anchor": {"agent": "learner", "check_points": {"learner": 1131,
-    "nearest": 1071, "oracle": 1644}, "duration": 180.0, "points": 1125.0, "rate":
+  designJson: '{"anchor": {"agent": "learner", "check_points": {"learner": 1090,
+    "nearest": 1017, "oracle": 1556}, "duration": 180.0, "points": 1125.0, "rate":
     6.25}, "calibrator": 1, "cell": 3, "experiment": "PCX", "index": 3, "instance":
-    "PCX_S3", "knobs": {"aspect": 1.0, "center": [0.4, 0.6], "class": "nonseparable",
-    "corner": [1, 1], "gini": 0.55, "interaction": 0.4, "travel_time": 5.0, "world_seed":
-    9203}, "nuisance_draw": 0, "value_map": {"bumps": [{"angle": 21.248492532012587,
-    "center_color": 0.5853589769306402, "center_shape": 0.49849534088563197, "height":
-    4.0, "width": 0.8088191734759774, "width_color": 0.1367836186375604}], "equaliser":
-    {"type": "gain", "value": 1.6320116054158607}, "noise": {"sd": 0.6, "type": "flat"}},
-    "value_map_descriptors": {"effective_weight_color": 11.675, "effective_weight_shape":
-    4.4899, "effective_weight_total": 16.1649, "fraction_above_half_max": 0.3221,
-    "gini": 0.55, "interaction": 0.4, "log_interaction": 0.5111, "max": 6.5273, "mean":
-    2.1861, "min": 0.0, "nonlinearity": 0.9206, "range": 6.5273, "shape_share": 0.2778},
-    "world_seed": 9203}'
+    "PCX_S3", "knobs": {"angle": [40, 50], "aspect": 1.0, "center": [0.4, 0.6], "class":
+    "nonseparable", "corner": [1, 1], "gini": 0.55, "interaction": 0.4, "travel_time":
+    5.0, "world_seed": 9203}, "nuisance_draw": 0, "value_map": {"bumps": [{"angle":
+    46.46439998978633, "center_color": 0.571340838757656, "center_shape": 0.4606050868873423,
+    "height": 4.0, "width": 0.30374472748730985, "width_color": 0.15055152150198786}],
+    "equaliser": {"type": "gain", "value": 1.9929140832595218}, "noise": {"sd": 0.6,
+    "type": "flat"}}, "value_map_descriptors": {"effective_weight_color": 8.0473,
+    "effective_weight_shape": 8.4054, "effective_weight_total": 16.4527, "fraction_above_half_max":
+    0.1948, "gini": 0.55, "interaction": 0.4, "log_interaction": 0.598, "max": 7.9715,
+    "mean": 2.0798, "min": 0.0, "nonlinearity": 0.9401, "range": 7.9715, "shape_share":
+    0.5109}, "world_seed": 9203}'
   shapeVaries: 1
   shapeWhenFixed: 0.5
   colorVaries: 1

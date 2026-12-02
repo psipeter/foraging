@@ -17,7 +17,6 @@ TEMPLATE_SESSION = "FOR_S1"             # copied only when the session has no as
 SECONDS = 150 if ALLOW_PAUSE else 120          # without the pause hint (its last 30 s) the tutorial is 30 s shorter
 TUT_SCHEDULE = {"selectionTimes.Array.size": 2, "selectionTimes.Array.data[0]": 30.0, "selectionTimes.Array.data[1]": 90.0, "selectionPoolSets": 2}      # the pilots' dense selection (design/FOR.py) played twice, at 30 s and 90 s (the time popups sit at 60 s, and with a pause hint at 120 s)
 CONTROLS_REMINDER = "Mouse / Arrows: look. + / -: look sensitivity. W / S: walk. Space: hold to harvest" + (". Escape: pause" if ALLOW_PAUSE else "")      # the bar at the bottom of the screen for the whole tutorial ("Key: action" pairs, `InstructionsPanel.FormatControls`)
-TUT_SELECTION_TEXT = "Hover over a bush and press [Space] or [Click] to select the 5 most valuable bushes"      # the tutorial's selection banner (the pilots' is SELECTION_TEXT); [Key] becomes a key chip
 LABEL = "Tutorial"                      # the small blue line over every instruction screen and popup, and on the end screen
 
 INSTRUCTIONS = """Controls
@@ -118,7 +117,7 @@ def instances():
                      {"sessionDuration": SECONDS, "instructionsFile": f"Experiments/{CODE}/instructions_S1.txt", "hintsFile": f"Experiments/{CODE}/hints_S1.txt", "sessionLabel": LABEL, "controlsReminder": CONTROLS_REMINDER,
                       "scoreCaptionForaging": "Points earned from harvesting bushes", "scoreCaptionSelection": "Points earned from selecting bushes",
                       "scoreNote": "**Payment** is based on total points earned",
-                      "isPractice": True, "crosshairRadius": CROSSHAIR_RADIUS, "crosshairRingSizeDeg": CROSSHAIR_RING_DEG, **FEEDBACK_FIELDS, "rewardFeedbackMax": float(c["feedback_max"]), **SELECTION_FIELDS, **{k: v for k, v in DENSE_SELECTION_FIELDS.items() if not k.startswith("selectionTimes")}, **TUT_SCHEDULE, "selectionText": TUT_SELECTION_TEXT},
+                      "isPractice": True, "crosshairRadius": CROSSHAIR_RADIUS, "crosshairRingSizeDeg": CROSSHAIR_RING_DEG, **FEEDBACK_FIELDS, "rewardFeedbackMax": float(c["feedback_max"]), **SELECTION_FIELDS, **{k: v for k, v in DENSE_SELECTION_FIELDS.items() if not k.startswith("selectionTimes")}, **TUT_SCHEDULE},
                      {"experiment": CODE, "index": 1, "cell": "tutorial", "tutorial": True, "knobs": c["knobs"], "world_seed": c["world_seed"], "calibrator": c["calibrator"], **valuemap.describe()})]
 
 

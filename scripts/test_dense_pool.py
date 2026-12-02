@@ -26,16 +26,16 @@ def test_the_pool_has_one_25_bush_grid_per_selection_on_one_lattice():
         assert st["bushes"][peak[0] * 5 + peak[1]]["value"] == pytest.approx(max(b["value"] for b in st["bushes"]))
 
 
-def test_the_grids_cycle_through_the_four_orientations_and_each_bush_stands_where_its_orientation_puts_it():
+def test_an_axis_flips_every_selection_and_each_bush_stands_where_its_orientation_puts_it():
     sc = pool()
     flips = [(st["grid"]["flipShape"], st["grid"]["flipColor"]) for st in sc["sets"]]
-    assert len(set(flips[:4])) == 4                                                       # four grids show all four orientations
+    assert all(a != b for a, b in zip(flips, flips[1:])) and len(set(flips)) >= 3         # an axis flips every selection, and at least three of the four orientations are used
     pos = np.array(sc["treePos"]).reshape(-1, 2)
     for s, (fs, fc) in enumerate(flips):
         for slot in range(25):
             a, b = divmod(slot, 5)
             assert np.allclose(pos[s * 25 + slot], selection.grid_slot_position(a, b, sc["gridSpacing"], sc["bushDistance"], fs, fc))
-    assert selection.grid_orientations(5, 9201) == selection.grid_orientations(5, 9201)   # a fixed function of the seed
+    assert [(st["grid"]["flipShape"], st["grid"]["flipColor"]) for st in pool()["sets"]] == flips     # the same plan every run
 
 
 def test_the_top_k_score_is_100_for_the_best_k_about_0_for_a_random_pick_and_never_negative():
