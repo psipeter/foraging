@@ -16,6 +16,8 @@ MonoBehaviour:
   title: Tutorial
   requires: []
   sessions:
+  - {fileID: 11400000, guid: aecbcb8d9d53b500c98359491a2fc8a0, type: 2}
+  sessionsB:
   - {fileID: 11400000, guid: 33e50ca446530b3bf9f41b36b6c8312e, type: 2}
   countsTowardTotal: 0
   estimatedMinutes: 0

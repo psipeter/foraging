@@ -523,3 +523,23 @@ def test_a_selection_skipped_while_the_participant_was_away_is_not_a_missing_bre
     ctx.events.sort(key=lambda e: e["t"])
     reseq(ctx.events)
     assert by_name(v.run_checks(ctx))["scheduled breaks"].status == PASS
+
+
+def _grouped(name, index, group, source="server"):
+    ctx = golden()
+    ctx.row = dict(ctx.row, name=name, session_index=index)
+    ctx.events = ctx.events + [event(0.1, "study_group", payload={"group": group, "source": source})]
+    return v.check_study_group(ctx)[0]
+
+
+def test_the_study_group_check_follows_the_groups_session_lists():
+    assert _grouped("PCX_M2", 1, "A").status == PASS                   # A plays PCX_S1, PCX_M2, PCX_M3
+    assert _grouped("PCX_S2", 1, "B").status == PASS and _grouped("PCX_M1", 0, "B").status == PASS
+    assert _grouped("PCX_S2", 1, "A").status == FAIL                   # the other group's map
+    assert _grouped("PCX_M2", 0, "A").status == FAIL                   # the right list, the wrong position
+    assert _grouped("PCX_M2", 1, "A", "override").status == WARN       # a developer's choice is not an assignment
+    assert _grouped("PCX_M2", 1, "C").status == FAIL
+    assert v.check_study_group(golden())[0].status == SKIP             # no event: a log from before the groups
+    ctx = golden()
+    ctx.events = ctx.events + [event(0.1, "study_group", payload={"group": "A", "source": "server"})]
+    assert v.check_study_group(ctx)[0].status == SKIP                  # session "T": not a counterbalanced experiment

@@ -17,6 +17,10 @@ MonoBehaviour:
   requires:
   - PCX
   sessions:
+  - {fileID: 11400000, guid: 3154e973bba4f14dba589c491bee7029, type: 2}
+  - {fileID: 11400000, guid: 40e983349138444959715ff152578515, type: 2}
+  - {fileID: 11400000, guid: 50d0ec7f2508059c29a0f2c2e894879c, type: 2}
+  sessionsB:
   - {fileID: 11400000, guid: ce4a8ff1be13228428ba3ad2843c6465, type: 2}
   - {fileID: 11400000, guid: 00b73e59e02626ec8a8bced711ead3bc, type: 2}
   - {fileID: 11400000, guid: e95b9f6067e2af330b6931538cf15254, type: 2}

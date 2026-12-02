@@ -45,7 +45,7 @@ def load_design(code):
 
 
 def build_spec(module, remove_stale=False):
-    """The spec the Editor builder reads: sessions in play order, each with its template and its fields as text."""
+    """The spec the Editor builder reads: every session asset with its template and its fields as text, and the two counterbalance groups' play orders (`counterbalance.py`; an experiment with no groups plays them all in order)."""
     code = module.CODE
     sessions = []
     for inst in module.instances():
@@ -53,8 +53,10 @@ def build_spec(module, remove_stale=False):
         shared = {**inst.fields, "designJson": json.dumps(design, sort_keys=True)}
         sessions.append({"name": inst.name, "template": f"{ASSET_ROOT}/{experiment_of(module.TEMPLATE_SESSION)}/{module.TEMPLATE_SESSION}.asset",
                          "fields": _fields({**shared, **inst.session_fields})})
+    groups = module.groups() if hasattr(module, "groups") else {}
     return {"code": code, "title": module.TITLE, "requires": list(getattr(module, "REQUIRES", ())),
-            "countsTowardTotal": bool(getattr(module, "COUNTS_TOWARD_TOTAL", True)), "removeStale": bool(remove_stale), "sessions": sessions}
+            "countsTowardTotal": bool(getattr(module, "COUNTS_TOWARD_TOTAL", True)), "removeStale": bool(remove_stale), "sessions": sessions,
+            "groupA": groups.get("A", []), "groupB": groups.get("B", [])}
 
 
 def run_editor_builder(spec, attempts=4):

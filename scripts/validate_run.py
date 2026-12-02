@@ -389,6 +389,37 @@ def check_set_events(ctx):
     return [Result(name, FAIL if problems else PASS, "; ".join(problems) or f"{counts['rank_set_end']} sets, {rows} rows")]
 
 
+def _group_lists(code):
+    """{group: [session names]} of a counterbalanced experiment (its design module), or {} for one that is not (FOR) or unknown."""
+    try:
+        import importlib
+        module = importlib.import_module(f"design.{code}")
+        return module.groups() if hasattr(module, "groups") else {}
+    except (ImportError, StopIteration, KeyError):
+        return {}
+
+
+def check_study_group(ctx):
+    """The session is the one the participant's counterbalance group plays at this position (the `study_group` event, `counterbalance.py`); a log from before the groups has no such event."""
+    events = _of(ctx, "study_group")
+    name = ctx.row.get("name", "")
+    lists = _group_lists(name.split("_")[0])
+    if not events:
+        return [Result("study group", SKIP, "no study_group event (a log from before the counterbalance groups)")]
+    if not lists:
+        return [Result("study group", SKIP, "the experiment is not counterbalanced")]
+    payload = _payload(events[0])
+    group = payload.get("group")
+    index = ctx.row.get("session_index")
+    if group not in lists:
+        return [Result("study group", FAIL, f"group {group!r} is not one of {sorted(lists)}")]
+    mine = lists[group]
+    if name not in mine or (index is not None and index < len(mine) and mine[index] != name):
+        return [Result("study group", FAIL, f"group {group} plays {', '.join(mine)}; this is {name} at position {index}")]
+    source = payload.get("source")
+    return [Result("study group", WARN if source == "override" else PASS, f"group {group} ({source})" + (": a developer override, not an assignment" if source == "override" else ""))]
+
+
 def check_world(ctx):
     return [Result("world file hash", PASS if ctx.world_found else WARN, ctx.world_note)]
 
@@ -616,7 +647,7 @@ def check_break_rules(ctx):
 # --------------------------------------------------------------------------------------------------
 
 CHECKS = (check_foraging_points, check_fruit_rewards, check_ranking_sets, check_session_totals,
-          check_event_sequence, check_start_end, check_trajectory_count, check_break_events, check_set_events, check_world,
+          check_event_sequence, check_start_end, check_trajectory_count, check_break_events, check_set_events, check_world, check_study_group,
           check_break_rules)
 
 

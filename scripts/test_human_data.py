@@ -86,10 +86,10 @@ def server(monkeypatch):
 
 
 def test_download_writes_the_tidy_tables_and_the_raw_layout(server, tmp_path):
-    server.payees = [{"participant_id": "pp-1", "participant": "p7788", "code_confirmed_at": "2026-12-01T10:00:00Z", "cashed_out_at": None, "study_id": "S", "session_id": "X"}]
+    server.payees = [{"participant_id": "pp-1", "participant": "p7788", "code_confirmed_at": "2026-12-01T10:00:00Z", "cashed_out_at": None, "study_id": "S", "session_id": "X", "study_group": "B"}]
     assert hd.download(server, tmp_path, log=lambda *_: None) == (3, 0)
     con = hd.sqlite3.connect(tmp_path / hd.DB_NAME)
-    assert con.execute("select participant, code_confirmed_at, cashed_out_at, session_id from payees").fetchall() == [("p7788", "2026-12-01T10:00:00+00:00", None, "X")]
+    assert con.execute("select participant, code_confirmed_at, cashed_out_at, session_id, study_group from payees").fetchall() == [("p7788", "2026-12-01T10:00:00+00:00", None, "X", "B")]
     con.close()
     h = hd.load(tmp_path)
     assert set(h.participants["participant"]) == {"Peter_test", "p7788", "someone"}

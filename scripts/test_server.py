@@ -670,3 +670,19 @@ def test_a_selection_set_is_a_row_with_bushes_and_counts_in_the_tallies_and_the_
     assert state["ranking_points"] == 3.5 and state["sets_next"] == 1
     picks = env["db"].execute("select bush_id, slot, rank, finish_time, fruits from public.ranking_picks where run_id = %s order by bush_id", (c.run_id,)).fetchall()
     assert picks == [{"bush_id": 5, "slot": 0, "rank": 1, "finish_time": 2.5, "fruits": 10}, {"bush_id": 6, "slot": 1, "rank": None, "finish_time": None, "fruits": 0}]
+
+
+def test_new_participants_are_assigned_to_balanced_groups_that_a_returning_login_keeps(env):
+    db = env["db"]
+    db.execute("insert into public.participants (token_hash) values ('legacy')")                  # a participant from before the groups: none, and not counted
+    groups = {}
+    for i in range(11):
+        reply = client(env).login(f"PID_group_{i}")
+        groups[f"PID_group_{i}"] = reply["study_group"]
+        assert reply["study_group"] in ("A", "B")
+        counts = db.execute("select count(*) filter (where study_group = 'A') as a, count(*) filter (where study_group = 'B') as b from public.participants").fetchone()
+        assert abs(counts["a"] - counts["b"]) <= 1                                                  # block size 2: never more than one apart
+    assert {"A", "B"} <= set(groups.values())
+    for pid, group in groups.items():
+        assert client(env).login(pid)["study_group"] == group                                       # a returning ID keeps its group
+    assert db.execute("select study_group from public.participants where token_hash = 'legacy'").fetchone()["study_group"] is None

@@ -197,14 +197,14 @@ MonoBehaviour:
     "nearest": 1057, "oracle": 1384}, "duration": 180.0, "points": 1125.0, "rate":
     6.25}, "calibrator": 1, "cell": 1, "experiment": "PSP", "index": 1, "instance":
     "PSP_S1", "knobs": {"aspect": 0.5, "at": [0.456, 0.664], "class": "stretched",
-    "gini": 0.4, "travel_time": 5.0, "world_seed": 9301}, "nuisance_draw": 0, "value_map":
-    {"bumps": [{"angle": 0.0, "center_color": 0.664, "center_shape": 0.456, "height":
-    4.0, "width": 0.2132418637671658, "width_color": 0.42648372753433156}], "equaliser":
-    {"type": "gain", "value": 1.3823469178783534}, "noise": {"sd": 0.6, "type": "flat"}},
-    "value_map_descriptors": {"effective_weight_color": 2.7853, "effective_weight_shape":
-    7.8935, "effective_weight_total": 10.6788, "fraction_above_half_max": 0.3483,
-    "gini": 0.4, "interaction": 0.0599, "log_interaction": 0.0, "max": 5.5282, "mean":
-    2.2141, "min": 0.0635, "nonlinearity": 0.871, "range": 5.4646, "shape_share":
+    "gini": 0.4, "travel_time": 5.0, "world_seed": 9301}, "nuisance_draw": 0, "transposed":
+    false, "value_map": {"bumps": [{"angle": 0.0, "center_color": 0.664, "center_shape":
+    0.456, "height": 4.0, "width": 0.2132418637671658, "width_color": 0.42648372753433156}],
+    "equaliser": {"type": "gain", "value": 1.3823469178783534}, "noise": {"sd": 0.6,
+    "type": "flat"}}, "value_map_descriptors": {"effective_weight_color": 2.7853,
+    "effective_weight_shape": 7.8935, "effective_weight_total": 10.6788, "fraction_above_half_max":
+    0.3483, "gini": 0.4, "interaction": 0.0599, "log_interaction": 0.0, "max": 5.5282,
+    "mean": 2.2141, "min": 0.0635, "nonlinearity": 0.871, "range": 5.4646, "shape_share":
     0.7392}, "world_seed": 9301}'
   shapeVaries: 1
   shapeWhenFixed: 0.5

@@ -49,6 +49,15 @@ class ValueMap:
     def from_json(cls, text):
         return cls.from_dict(json.loads(text))
 
+    def transposed(self):
+        """The mirror of the map about the line shape = colour: every bump's centre and spreads swap between the two features (an axis-aligned bump swaps its two widths, a turned one is turned to 90 degrees minus its angle).
+        Gini, interaction and nonlinearity are unchanged (the counterbalance of which feature dominates: `counterbalance.py`)."""
+        def flip(b):
+            if b.angle == 0.0:
+                return Bump(b.center_color, b.center_shape, b.width_color or b.width, b.width if b.width_color else 0.0, 0.0, b.height)
+            return Bump(b.center_color, b.center_shape, b.width, b.width_color, 90.0 - b.angle, b.height)
+        return ValueMap(tuple(flip(b) for b in self.bumps), self.noise, self.equaliser)
+
     def gain(self):
         if self.equaliser["type"] != "gain":
             raise NotImplementedError(f"equaliser {self.equaliser['type']!r} is not built")

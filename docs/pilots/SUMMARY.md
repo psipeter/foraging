@@ -14,7 +14,7 @@ Agents: **mvt** is the marginal-value-theorem forager at the optimal long-run ra
 
 > **2026-12-02: PCX_S3's map was replaced** by a compact Gaussian turned 46 degrees (interaction 0.40, nonlinearity 0.94, half-peak area 19%; DECISIONS, "PCX S3: a compact diagonal Gaussian"). The S3 column of the table below, and the sentences about S3, are from the old long ridge and have **not been re-run**; `PCX.txt` and `pilot_trends.png` are current.
 
-**Where to see it.** `docs/pilots/pilot_trends.png` (the three value maps with the world's bushes as dots, contour at half the peak, and the descriptors across sessions); `docs/pilots/PCX.txt` (numeric span-and-hold check); `docs/pilots/agents.md` (agent table).
+**Where to see it.** `docs/pilots/pilot_trends_A.png` and `_B.png` (the three value maps with the world's bushes as dots, contour at half the peak, and the descriptors across sessions); `docs/pilots/PCX.txt` (numeric span-and-hold check); `docs/pilots/agents.md` (agent table).
 
 | | S1 additive | S2 multiplicative | S3 non-separable |
 |---|---:|---:|---:|
@@ -37,7 +37,7 @@ Agents: **mvt** is the marginal-value-theorem forager at the optimal long-run ra
 
 **What is varied.** How concentrated the points are among the bushes. The value map is a single round Gaussian bump; the Gini of bush values rises 0.4, 0.5, 0.6, so fewer bushes pay well and the best ones pay more (share of bushes above half the peak: 0.32, 0.23, 0.16). Held fixed: travel time (5 s), interaction and mean bush value (within tolerance), and the learner's expected points.
 
-**Where to see it.** `docs/pilots/pilot_trends.png` (the three maps: a Gaussian stretched 1:2, 2:1 and round, narrower and taller); `docs/pilots/PSP.txt` (numeric check).
+**Where to see it.** `docs/pilots/pilot_trends_A.png` and `_B.png` (the three maps: a Gaussian stretched 1:2, 2:1 and round, narrower and taller); `docs/pilots/PSP.txt` (numeric check).
 
 | | S1 Gini 0.4 | S2 Gini 0.5 | S3 Gini 0.6 |
 |---|---:|---:|---:|
@@ -63,7 +63,7 @@ Agents: **mvt** is the marginal-value-theorem forager at the optimal long-run ra
 
 **What is varied.** The travel time between patches: 3, 6 and 9 s. Patches are pushed farther apart, so the world holds fewer of them (79, 33 and 18 tiles). Each session has a different round value bump at Gini 0.5 (interaction 0.13 to 0.15, nonlinearity about 0.4), centred at a different point, so each needs fresh learning. To hold the number of bushes harvested roughly equal, the longer-travel sessions are longer (180, 200 and 220 s), and to hold the learner's points equal they have a larger gain (1.31, 1.42 and 1.51; peak bush 5.2, 5.7 and 6.0).
 
-**Where to see it.** `docs/pilots/pilot_trends.png` (the three value maps and the hexagonal layouts); `docs/pilots/PSC.txt` (numeric check; mean bush value rises with the gain, 1.75 to 1.98, which the check flags by design); `docs/pilots/agents.md` (agent table); the top-down layouts are in the third row of `pilot_trends.png` (79, 33 and 18 tiles).
+**Where to see it.** `docs/pilots/pilot_trends_A.png` and `_B.png` (the three value maps and the hexagonal layouts); `docs/pilots/PSC.txt` (numeric check; mean bush value rises with the gain, 1.75 to 1.98, which the check flags by design); `docs/pilots/agents.md` (agent table); the top-down layouts are in the third row of `pilot_trends.png` (79, 33 and 18 tiles).
 
 Averages over 20 unselected worlds, each at its own session length:
 

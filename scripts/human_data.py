@@ -17,7 +17,7 @@
                           foraging_points and ranking_points (as logged at the session's end; the total is their sum), n_fruits, n_sets, n_correct_pairs, n_total_pairs, frames, mean_frame_ms, max_frame_ms,
                           config and display (JSON text), and at the end experiment (the run's)
         payees            one row per participant, replaced at every download: participant_id, participant (the Prolific ID), code_confirmed_at (the menu's Continue),
-                          cashed_out_at (the menu's Cash out), study_id and session_id (the Prolific ids of the page address); scripts/bonus.py reads it
+                          cashed_out_at (the menu's Cash out), study_id and session_id (the Prolific ids of the page address), study_group (the counterbalance group, A or B; empty for a participant from before 2026-12-02); scripts/bonus.py reads it
         events            the `events` table (payload as JSON text); the view `fruits` is its type = 'fruit' rows
         ranking_sets      the `ranking_sets` table, as in rundata.SELECTION_COLUMNS, plus run_id and session_index (a set is one row: `bushes`
                           is JSON text; `Humans.picks()` and the `ranking_picks` view give one row per bush)
@@ -62,7 +62,7 @@ from public.runs r order by r.started_at"""
 
 PAYEES_SQL = """
 select p.participant_id, (select prolific_pid from public.pid_registry g where g.participant_id = p.participant_id) as participant,
-       p.code_confirmed_at, p.cashed_out_at, p.study_id, p.session_id
+       p.code_confirmed_at, p.cashed_out_at, p.study_id, p.session_id, p.study_group
 from public.participants p order by p.created_at"""
 
 TABLES = (   # name, select, order: one query per page, restricted to the runs being downloaded
@@ -91,7 +91,7 @@ create view if not exists ranking_picks as
            json_extract(b.value, '$.moisture') as moisture, json_extract(b.value, '$.value') as value, json_extract(b.value, '$.rank') as rank,
            json_extract(b.value, '$.start_time') as start_time, json_extract(b.value, '$.finish_time') as finish_time, json_extract(b.value, '$.fruits') as fruits
     from ranking_sets t, json_each(t.bushes) b where t.bushes is not null;
-create table if not exists payees (participant_id text primary key, participant text, code_confirmed_at text, cashed_out_at text, study_id text, session_id text);
+create table if not exists payees (participant_id text primary key, participant text, code_confirmed_at text, cashed_out_at text, study_id text, session_id text, study_group text);
 create view if not exists fruits as
     select run_id, session_index, seq, t, tree_id, k, reward, running_total from events where type = 'fruit';
 """
@@ -167,6 +167,8 @@ def download(query, out=DATA_DIR, everything=False, log=print):
         for old in ("view ranking_picks", "table ranking_sets", "table sessions", "table participants"):
             con.execute(f"drop {old.split()[0]} if exists {old.split()[1]}")
     con.executescript(SCHEMA)
+    if "study_group" not in {r[1] for r in con.execute("pragma table_info(payees)")}:                   # made before the counterbalance groups: add the column (at the end)
+        con.execute("alter table payees add column study_group text")
     runs = query(RUNS_SQL)
     have = {r[0]: r[1:] for r in con.execute("select run_id, status, finished_at, last_event, n_sessions from participants")}
     todo = [r for r in runs if everything or have.get(r["run_id"]) != _stamp(r) or not (out / r["run_id"]).is_dir()]
@@ -187,8 +189,8 @@ def download(query, out=DATA_DIR, everything=False, log=print):
             log(f"  {rid[:8]}  {run['participant'] or '-':<14} {run['status']:<11} {run['n_sessions']} sessions")
     with con:                                                    # who confirmed the code and who cashed out: small, so replaced whole (scripts/bonus.py reads it)
         con.execute("delete from payees")
-        con.executemany("insert into payees values (?,?,?,?,?,?)",
-                        [(r["participant_id"], r["participant"], _utc(r["code_confirmed_at"]), _utc(r["cashed_out_at"]), r["study_id"], r["session_id"]) for r in query(PAYEES_SQL)])
+        con.executemany("insert into payees values (?,?,?,?,?,?,?)",
+                        [(r["participant_id"], r["participant"], _utc(r["code_confirmed_at"]), _utc(r["cashed_out_at"]), r["study_id"], r["session_id"], r["study_group"]) for r in query(PAYEES_SQL)])
         con.execute("update participants set on_server = 0")
         con.executemany("update participants set on_server = 1 where run_id = ?", [(r["run_id"],) for r in runs])
     gone = con.execute("select count(*) from participants where on_server = 0").fetchone()[0]

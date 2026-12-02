@@ -15,5 +15,9 @@ def instances():
     return tabled.instances_of(CODE)
 
 
+def groups():
+    return tabled.groups_of(CODE)
+
+
 def texts():
-    return {f"instructions_S{n}.txt": instruction_page() for n in range(1, len(instances()) + 1)}
+    return {f"instructions_S{n}.txt": instruction_page() for n in range(1, len(groups()["A"]) + 1)}

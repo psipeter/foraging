@@ -198,13 +198,13 @@ MonoBehaviour:
     6.25}, "calibrator": 1, "cell": 3, "experiment": "PSC", "index": 3, "instance":
     "PSC_S3", "knobs": {"at": [0.578, 0.21], "class": "round", "duration": 220, "gain":
     1.5113, "gini": 0.5, "travel_time": 9.0, "world_seed": 9805}, "nuisance_draw":
-    0, "value_map": {"bumps": [{"angle": 0.0, "center_color": 0.21, "center_shape":
-    0.578, "height": 4.0, "width": 0.2683207641928581, "width_color": 0.2683207641928581}],
-    "equaliser": {"type": "gain", "value": 1.5113}, "noise": {"sd": 0.6, "type":
-    "flat"}}, "value_map_descriptors": {"effective_weight_color": 4.6724, "effective_weight_shape":
-    5.0932, "effective_weight_total": 9.7656, "fraction_above_half_max": 0.2761,
-    "gini": 0.5, "interaction": 0.1296, "log_interaction": 0.0, "max": 6.045, "mean":
-    1.9607, "min": 0.0078, "nonlinearity": 0.4144, "range": 6.0372, "shape_share":
+    0, "transposed": false, "value_map": {"bumps": [{"angle": 0.0, "center_color":
+    0.21, "center_shape": 0.578, "height": 4.0, "width": 0.2683207641928581, "width_color":
+    0.2683207641928581}], "equaliser": {"type": "gain", "value": 1.5113}, "noise":
+    {"sd": 0.6, "type": "flat"}}, "value_map_descriptors": {"effective_weight_color":
+    4.6724, "effective_weight_shape": 5.0932, "effective_weight_total": 9.7656, "fraction_above_half_max":
+    0.2761, "gini": 0.5, "interaction": 0.1296, "log_interaction": 0.0, "max": 6.045,
+    "mean": 1.9607, "min": 0.0078, "nonlinearity": 0.4144, "range": 6.0372, "shape_share":
     0.5215}, "world_seed": 9805}'
   shapeVaries: 1
   shapeWhenFixed: 0.5

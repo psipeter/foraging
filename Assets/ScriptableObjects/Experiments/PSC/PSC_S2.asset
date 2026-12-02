@@ -198,10 +198,10 @@ MonoBehaviour:
     6.25}, "calibrator": 1, "cell": 2, "experiment": "PSC", "index": 2, "instance":
     "PSC_S2", "knobs": {"aspect": 0.5, "at": [0.288, 0.712], "class": "stretched",
     "duration": 200, "gain": 1.3375, "gini": 0.5, "travel_time": 6.0, "world_seed":
-    9714}, "nuisance_draw": 0, "value_map": {"bumps": [{"angle": 0.0, "center_color":
-    0.712, "center_shape": 0.288, "height": 4.0, "width": 0.2034385510766614, "width_color":
-    0.40687710215332273}], "equaliser": {"type": "gain", "value": 1.3375}, "noise":
-    {"sd": 0.6, "type": "flat"}}, "value_map_descriptors": {"effective_weight_color":
+    9714}, "nuisance_draw": 0, "transposed": false, "value_map": {"bumps": [{"angle":
+    0.0, "center_color": 0.712, "center_shape": 0.288, "height": 4.0, "width": 0.2034385510766614,
+    "width_color": 0.40687710215332273}], "equaliser": {"type": "gain", "value":
+    1.3375}, "noise": {"sd": 0.6, "type": "flat"}}, "value_map_descriptors": {"effective_weight_color":
     2.5145, "effective_weight_shape": 6.374, "effective_weight_total": 8.8885, "fraction_above_half_max":
     0.3052, "gini": 0.5, "interaction": 0.0895, "log_interaction": 0.0, "max": 5.3497,
     "mean": 1.8297, "min": 0.0025, "nonlinearity": 0.4009, "range": 5.3471, "shape_share":

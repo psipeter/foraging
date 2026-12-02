@@ -72,7 +72,7 @@ public class MenuScreen : MonoBehaviour
     private static string LengthText(ExperimentConfig config, int sessions)
     {
         string count = sessions == 1 ? "1 session" : $"{sessions} sessions";
-        return config != null ? $"{count}\n~{MinutesOf(config, RunModes.Apply(config.Sessions)):F0} minutes" : count;
+        return config != null ? $"{count}\n~{MinutesOf(config, RunModes.Apply(config.SessionsFor(StudyGroup.Current()))):F0} minutes" : count;
     }
 
     // "$a to finish +" over "$b per 100 points", from the experiment's payment fields; "-" when it states neither amount.
@@ -94,7 +94,7 @@ public class MenuScreen : MonoBehaviour
         foreach (ExperimentStanding s in standings)
         {
             ExperimentConfig config = catalog != null ? catalog.Find(s.code) : null;
-            List<SessionConfig> played = config != null ? RunModes.Apply(config.Sessions) : null;
+            List<SessionConfig> played = config != null ? RunModes.Apply(config.SessionsFor(StudyGroup.Current())) : null;
             int sessions = played != null ? CountSessions(played) : s.n_sessions;
             var row = new Row { Code = s.code, Title = s.title, Requires = RequiresText(config, catalog), Payment = PaymentText(config), Unmet = !s.unlocked };
             switch (s.status)
@@ -168,7 +168,7 @@ public class MenuScreen : MonoBehaviour
                 {
                     rows.Add(new Row
                     {
-                        Code = experiment.Code, Title = experiment.Title, Detail = LengthText(experiment, CountSessions(RunModes.Apply(experiment.Sessions))), Action = "Start", Enabled = true,
+                        Code = experiment.Code, Title = experiment.Title, Detail = LengthText(experiment, CountSessions(RunModes.Apply(experiment.SessionsFor(StudyGroup.Current())))), Action = "Start", Enabled = true,
                         Requires = RequiresText(experiment, catalog), Payment = PaymentText(experiment)
                     });
                 }

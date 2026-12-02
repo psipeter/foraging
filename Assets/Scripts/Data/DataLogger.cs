@@ -129,6 +129,8 @@ public class DataLogger : MonoBehaviour
             }
         }
 
+        string group = StudyGroup.Current(out string groupSource);
+        LogEvent("study_group", payload: Json.Obj(("group", group), ("source", groupSource)));         // the counterbalance group whose session list is being played
         LogEvent("look_sensitivity", payload: Json.Obj(("multiplier", LookSpeed.Multiplier), ("source", "start")));        // the participant's mouse look speed (LookSpeed) as the session begins
         LogEvent("graphics", payload: Json.Obj(("device", SystemInfo.graphicsDeviceName), ("api", SystemInfo.graphicsDeviceType.ToString()),
             ("memory_mb", SystemInfo.graphicsMemorySize)));      // slow-session reports: was the browser drawing on a GPU?

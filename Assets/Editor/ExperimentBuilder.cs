@@ -30,7 +30,9 @@ public static class ExperimentBuilder
         public string[] requires;
         public bool countsTowardTotal;
         public bool removeStale;        // delete the experiment's <code>_S*/<code>_I* assets that the spec does not list
-        public SessionSpec[] sessions;  // in play order
+        public SessionSpec[] sessions;  // every session asset to make
+        public string[] groupA;         // the sessions group A plays, in order (empty: all of `sessions`)
+        public string[] groupB;         // group B's (empty: none)
     }
 
     public static string Build(string specPath)
@@ -107,12 +109,8 @@ public static class ExperimentBuilder
         experimentObject.FindProperty("title").stringValue = spec.title;
         experimentObject.FindProperty("countsTowardTotal").boolValue = spec.countsTowardTotal;
         SetObjectList(experimentObject.FindProperty("requires"), spec.requires ?? new string[0]);
-        SerializedProperty list = experimentObject.FindProperty("sessions");
-        list.arraySize = assets.Count;
-        for (int i = 0; i < assets.Count; i++)
-        {
-            list.GetArrayElementAtIndex(i).objectReferenceValue = assets[i];
-        }
+        SetSessionList(experimentObject.FindProperty("sessions"), spec.groupA != null && spec.groupA.Length > 0 ? Pick(assets, spec.groupA) : assets);
+        SetSessionList(experimentObject.FindProperty("sessionsB"), Pick(assets, spec.groupB ?? new string[0]));
 
         experimentObject.ApplyModifiedPropertiesWithoutUndo();
         EditorUtility.SetDirty(experiment);
@@ -121,6 +119,32 @@ public static class ExperimentBuilder
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
         return $"{spec.code}: {assets.Count} session assets ({created} created, {removed} removed), experiment asset {(registered ? "added to" : "already in")} the catalog";
+    }
+
+    private static List<SessionConfig> Pick(List<SessionConfig> assets, string[] names)
+    {
+        var picked = new List<SessionConfig>();
+        foreach (string name in names)
+        {
+            SessionConfig asset = assets.Find(a => a.name == name);
+            if (asset == null)
+            {
+                throw new ArgumentException($"ExperimentBuilder: group session '{name}' is not among the sessions.");
+            }
+
+            picked.Add(asset);
+        }
+
+        return picked;
+    }
+
+    private static void SetSessionList(SerializedProperty array, List<SessionConfig> sessions)
+    {
+        array.arraySize = sessions.Count;
+        for (int i = 0; i < sessions.Count; i++)
+        {
+            array.GetArrayElementAtIndex(i).objectReferenceValue = sessions[i];
+        }
     }
 
     private static void SetObjectList(SerializedProperty array, string[] values)

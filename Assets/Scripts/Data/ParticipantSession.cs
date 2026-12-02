@@ -29,6 +29,7 @@ public class LoginReply
     public string code_confirmed_at;  // when the participant pressed Continue after entering the completion code on Prolific (empty: not yet)
     public string cashed_out_at;      // when the participant cashed out (empty: not yet); afterwards no run starts or resumes
     public string completion_code;    // the shared completion code, once a study that carries one is finished (empty before)
+    public string study_group;        // the counterbalance group, "A" or "B" (empty for a participant from before the groups)
 }
 
 // What `run-start` returns for an experiment: a run to play (a token, and a resume to continue where the participant stopped) or, for a
@@ -57,6 +58,7 @@ public static class ParticipantSession
     public static string CompletionCode;       // the shared Prolific code (null until a study that carries one is finished)
     public static bool CodeConfirmed;          // the participant said the code was entered on Prolific (the menu's Continue)
     public static bool CashedOut;              // the participant asked for the bonus: the menu is closed
+    public static string ServerGroup;          // the counterbalance group the server assigned (null: none; `StudyGroup.Current` is what to play)
 
     // The run the menu started, for DataPipeline to adopt when the game scene loads (null: no run, the game records locally only).
     public static RunReply PendingRun;
@@ -70,6 +72,7 @@ public static class ParticipantSession
         Standings = null;
         CompletionCode = null;
         CodeConfirmed = CashedOut = false;
+        ServerGroup = null;
         PendingRun = null;
     }
 
@@ -106,6 +109,7 @@ public static class ParticipantSession
                 CompletionCode = string.IsNullOrEmpty(reply.completion_code) ? null : reply.completion_code;
                 CodeConfirmed = !string.IsNullOrEmpty(reply.code_confirmed_at);
                 CashedOut = !string.IsNullOrEmpty(reply.cashed_out_at);
+                ServerGroup = StudyGroup.Normalize(reply.study_group);
             }
 
             done(reply);

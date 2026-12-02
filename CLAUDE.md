@@ -29,6 +29,7 @@ human-facing description only. Read this file fully before making changes. Refer
   git. Once real collection starts, treat it as read-only participant data.
 - Ignore `Library/`, `Builds/`, `Logs/`, `diagnostic.log`, and the
   generated `*.csproj`/`*.slnx` files when searching.
+- **Two counterbalance groups, A and B (2026-12-02, `scripts/counterbalance.py`, `docs/SCIENCE.md` "Counterbalance"):** the dominant feature of the value map alternates down TUT, PCX, PSC, PSP; `<code>_S<n>` is a base session and `<code>_M<n>` its transposed copy; `ExperimentConfig.sessions` is group A's order, `sessionsB` group B's; PSP requires PSC. The group assignment is planned, not wired.
 - **The menu offers `TUT` (the tutorial, one practice session) and the pilots `PCX`, `PSC` and `PSP`** (foraging in hexagonal tiles; each session alternates foraging with selection phases, "selection breaks"; `docs/SCIENCE.md` "Current design"). TUT must be
   finished before a pilot unlocks. `FOR` (`FOR_S1`) is only the template session the designs copy; it is not in the catalog. The old tutorials, experiments (the old TUT, FN, RW, FI) and the Interlude were removed on 2026-11-14 (`docs/DECISIONS.md`, "Cleanup: everything is FOR", has the glossary of old to new names; tag `pre-cleanup` holds the old code); the present TUT is the new tutorial built on 2026-11-14 to 16. Nothing is called an Interlude.
 

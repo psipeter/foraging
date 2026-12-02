@@ -7,7 +7,7 @@ from design.common import instruction_page
 CODE = "PSP"
 TITLE = "Study C"                 # what participants see (the menu, the screens); our name for it is NAME
 NAME = "Sparsity study"
-REQUIRES = ("PCX",)
+REQUIRES = ("PCX", "PSC")
 TEMPLATE_SESSION = "FOR_S1"
 
 
@@ -15,5 +15,9 @@ def instances():
     return tabled.instances_of(CODE)
 
 
+def groups():
+    return tabled.groups_of(CODE)
+
+
 def texts():
-    return {f"instructions_S{n}.txt": instruction_page() for n in range(1, len(instances()) + 1)}
+    return {f"instructions_S{n}.txt": instruction_page() for n in range(1, len(groups()["A"]) + 1)}

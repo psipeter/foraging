@@ -44,6 +44,10 @@ public class ExperimentPlayer : EditorWindow
             EditorPrefs.SetInt(RunModes.RepeatsKey, _repeats);
         }
 
+        int group = EditorGUILayout.Popup(new GUIContent("Group", "The counterbalance group whose session lists Play uses (StudyGroup). Kept between runs; with a server, this overrides the group the server assigned."),
+            EditorPrefs.GetString("Foraging.Group", "A") == StudyGroup.B ? 1 : 0, new[] { "A", "B" });
+        EditorPrefs.SetString("Foraging.Group", group == 1 ? StudyGroup.B : StudyGroup.A);
+
         foreach (ExperimentConfig experiment in catalog.Experiments)
         {
             if (experiment == null)
@@ -53,7 +57,7 @@ public class ExperimentPlayer : EditorWindow
 
             using (new EditorGUILayout.HorizontalScope())
             {
-                EditorGUILayout.LabelField($"{experiment.Title} ({experiment.Code}, {experiment.Sessions.Count} parts)");
+                EditorGUILayout.LabelField($"{experiment.Title} ({experiment.Code}, {experiment.SessionsFor(EditorPrefs.GetString("Foraging.Group", "A")).Count} parts)");
                 if (GUILayout.Button("Play", GUILayout.Width(120)))
                 {
                     Play(experiment.Code, _startPart);

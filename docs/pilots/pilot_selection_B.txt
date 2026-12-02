@@ -1,10 +1,10 @@
 session / selection: shape spacing x colour spacing, points inside the high-value region (not a constraint), peak index (shape, colour), orientation (S = shape flipped, C = colour flipped), the peak's cell on the stage, best-5 sum as a share of 5 peaks
-Complexity, session 1 (PCX_S1): constant colour:shape ratio 1.40, window jumps 0.04 0.04 0.04 0.03
-  1: 0.175 x 0.245, 9/25, peak (4, 4), SC, stage (0, 0), 0.85
-  2: 0.163 x 0.228, 9/25, peak (4, 4), C, stage (4, 0), 0.87
-  3: 0.152 x 0.212, 9/25, peak (4, 4), S, stage (0, 4), 0.88
-  4: 0.141 x 0.197, 10/25, peak (4, 4), -, stage (4, 4), 0.90
-  5: 0.131 x 0.184, 10/25, peak (4, 4), SC, stage (0, 0), 0.91
+Complexity, session 1 (PCX_M1): constant colour:shape ratio 0.70, window jumps 0.04 0.04 0.04 0.03
+  1: 0.245 x 0.171, 9/25, peak (4, 4), S, stage (0, 4), 0.85
+  2: 0.228 x 0.160, 9/25, peak (4, 4), SC, stage (0, 0), 0.87
+  3: 0.212 x 0.149, 10/25, peak (4, 4), C, stage (4, 0), 0.89
+  4: 0.197 x 0.138, 10/25, peak (4, 4), S, stage (0, 4), 0.90
+  5: 0.184 x 0.129, 10/25, peak (4, 4), -, stage (4, 4), 0.91
 Complexity, session 2 (PCX_S2): constant colour:shape ratio 1.40, window jumps 0.03 0.02 0.02 0.17
   1: 0.150 x 0.210, 8/25, peak (0, 3), C, stage (0, 1), 0.76
   2: 0.140 x 0.195, 8/25, peak (0, 3), S, stage (4, 3), 0.78

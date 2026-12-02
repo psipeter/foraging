@@ -1,7 +1,7 @@
 """The two key figures of the pilots on the pilots' value maps: `trends` and `grids`.
 
-    pilot_figures.py trends [--out docs/pilots/pilot_trends.png]
-    pilot_figures.py grids  [--out docs/pilots/pilot_selection.png]
+    pilot_figures.py trends [--group A|B] [--out docs/pilots/pilot_trends_A.png]
+    pilot_figures.py grids  [--group A|B] [--out docs/pilots/pilot_selection_A.png]
 
 `trends`: one row per experiment (Complexity PCX, Spacing PSC, Sparsity PSP), the three sessions' maps in columns (the fixed 0 to 9 fruit scale; a contour at half the peak; the world's bushes
 as dots: the world is generated with the map, so the dots are the bushes the participant would see), and a fourth panel with the descriptors across the three sessions (map Gini, bush Gini,
@@ -28,6 +28,12 @@ from world import load_session
 DOCS = Path(__file__).resolve().parent.parent / "docs" / "pilots"
 EXPERIMENTS = (("PCX", "Complexity", "interaction"), ("PSC", "Spacing", "travel time"), ("PSP", "Sparsity", "Gini"))
 METRICS = (("gini", "map Gini", "#1f77b4"), ("bush_gini", "bush Gini", "#17becf"), ("interaction", "interaction", "#d62728"), ("nonlinearity", "nonlinearity", "#2ca02c"))
+
+
+def names(code, group):
+    """The three sessions of a pilot that a counterbalance group plays, in order (`counterbalance.py`)."""
+    from design import tabled
+    return tabled.groups_of(code)[group]
 
 
 def session_record(session):
@@ -87,12 +93,12 @@ def trend_lines(code, descs):
     return lines
 
 
-def trends_figure():
+def trends_figure(group="A"):
     fig, axes = plt.subplots(len(EXPERIMENTS) + 1, 4, figsize=(15, 3.6 * (len(EXPERIMENTS) + 1)), gridspec_kw={"width_ratios": [1, 1, 1, 1.15]}, layout="constrained", squeeze=False)
     lines = []
     for k, (code, name, knob) in enumerate(EXPERIMENTS):
         row = k if k < 2 else k + 1                                    # the layout row of Spacing sits below its trends, above Sparsity
-        recs = [session_record(f"{code}_S{k}") for k in range(1, 4)]
+        recs = [session_record(n) for n in names(code, group)]
         for col, rec in enumerate(recs):
             ax = axes[row, col]
             axis, field = rec["vm"].grid()
@@ -119,12 +125,12 @@ def trends_figure():
         lines.append(name + ": " + "; ".join(f"{label} " + ", ".join(f"{r['desc'][key]:.3f}" for r in recs) for key, label, _ in METRICS))
         if code == "PSC":
             for col in range(3):
-                sc, (seconds, n) = layout_panel(axes[2, col], f"PSC_S{col + 1}")
+                sc, (seconds, n) = layout_panel(axes[2, col], names("PSC", group)[col])
                 axes[2, col].set_title(f"Spacing, session {col + 1}: {seconds:.0f} s between patches\n{n} bushes in the whole world (star: start)", fontsize=8.5)
             axes[2, 3].axis("off")
             fig.colorbar(sc, ax=axes[2, 3], location="left", shrink=0.8, label="bush value (points)")
-            lines.append("Spacing layout: " + ", ".join(f"PSC_S{c + 1}" for c in range(3)))
-    fig.suptitle("Pilot value maps and their trends (dots: the world's bushes)", fontsize=11)
+            lines.append("Spacing layout: " + ", ".join(names("PSC", group)))
+    fig.suptitle(f"Pilot value maps and their trends, group {group} (dots: the world's bushes)", fontsize=11)
     return fig, "\n".join(lines)
 
 
@@ -132,13 +138,14 @@ def main():
     ap = argparse.ArgumentParser(description="The two key pilot figures.")
     ap.add_argument("command", choices=["trends", "grids"])
     ap.add_argument("--out", default=None)
+    ap.add_argument("--group", choices=["A", "B"], default="A", help="the counterbalance group whose sessions are drawn (`counterbalance.py`)")
     args = ap.parse_args()
-    out = Path(args.out or DOCS / ("pilot_trends.png" if args.command == "trends" else "pilot_selection.png"))
+    out = Path(args.out or DOCS / (f"pilot_trends_{args.group}.png" if args.command == "trends" else f"pilot_selection_{args.group}.png"))
     out.parent.mkdir(parents=True, exist_ok=True)
     if args.command == "trends":
-        fig, text = trends_figure()
+        fig, text = trends_figure(args.group)
     else:
-        fig, text = grid_schedule.figure([f"{c}_S{k}" for c, _, _ in EXPERIMENTS for k in (1, 2, 3)], 5, grid_schedule.ZOOM)
+        fig, text = grid_schedule.figure([n for c, _, _ in EXPERIMENTS for n in names(c, args.group)], 5, grid_schedule.ZOOM)
     fig.savefig(out, dpi=100)
     out.with_suffix(".txt").write_text(text + "\n")
     print(text)

@@ -2,7 +2,7 @@
  "code": "TUT",
  "session": "FOR_S1",
  "duration": 120,
- "note": "The baseline of TUT: FOR's additive rung (round corner, Gini 0.4), 5 s between patches (PI, 2026-11-18), in the corner where shape pays more when LOWER (so the practice does not teach FOR's direction).",
+ "note": "The baseline of TUT: FOR's additive rung (a Gaussian in the corner, stretched 2:1 along shape so that colour dominates; its mirror, shape dominant, is the other counterbalance group's: scripts/counterbalance.py), Gini 0.4, 5 s between patches (PI, 2026-11-18), in the corner where shape pays more when LOWER (so the practice does not teach FOR's direction). Round until 2026-12-02.",
  "cells": [
   {
    "id": 1,
@@ -13,7 +13,7 @@
     0,
     1
    ],
-   "aspect": 1.0,
+   "aspect": 2.0,
    "world_seed": 9102
   }
  ]

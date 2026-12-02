@@ -16,6 +16,8 @@ public class ExperimentConfig : ScriptableObject
     [SerializeField] private string[] requires = new string[0];
     [Tooltip("The sessions in play order. Every session's asset name starts with the code and an underscore.")]
     [SerializeField] private List<SessionConfig> sessions = new List<SessionConfig>();
+    [Tooltip("Group B's sessions in play order (the mirrored value maps, `scripts/counterbalance.py`); empty: group B plays `sessions` too. The server assigns the group at the first login (`StudyGroup`).")]
+    [SerializeField] private List<SessionConfig> sessionsB = new List<SessionConfig>();
     [Tooltip("Whether the points earned here are added to the total the menu and the completion screens show. Off for a tutorial or other practice, whose points pay nothing.")]
     [SerializeField] private bool countsTowardTotal = true;
 
@@ -35,6 +37,13 @@ public class ExperimentConfig : ScriptableObject
     public string Title => title;
     public IReadOnlyList<string> Requires => requires;
     public List<SessionConfig> Sessions => sessions;
+    public List<SessionConfig> SessionsB => sessionsB;
+
+    // The sessions a counterbalance group plays: group B's list when it has one, else `sessions` (group A's, and everyone's for an experiment that is not counterbalanced).
+    public List<SessionConfig> SessionsFor(string group)
+    {
+        return group == StudyGroup.B && sessionsB.Count > 0 ? sessionsB : sessions;
+    }
 
     public int SessionCount => sessions.Count;
     public bool CountsTowardTotal => countsTowardTotal;

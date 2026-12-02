@@ -16,7 +16,7 @@ def root(tmp_path):
     con.executescript(human_data.SCHEMA)
 
     def person(pid, uid, cashed, session):
-        con.execute("insert into payees values (?,?,?,?,?,?)", (uid, pid, "2026-12-01T10:00:00+00:00", cashed, "STUDY", session))
+        con.execute("insert into payees values (?,?,?,?,?,?,?)", (uid, pid, "2026-12-01T10:00:00+00:00", cashed, "STUDY", session, None))
 
     def run(rid, uid, exp, finished, points, practice=0):
         con.execute("insert into participants (run_id, participant_id, experiment, status, finished_at, participant) values (?,?,?,?,?,?)", (rid, uid, exp, "finished", finished, uid))

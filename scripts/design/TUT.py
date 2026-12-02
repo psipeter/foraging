@@ -107,18 +107,29 @@ Press [Escape] to pause
 
 
 def instances():
-    """The one session is the realised cell of `design/tables/TUT.json`: the map, tile layout, world seed and feedback maximum come from it, the texts and hints from this file."""
+    """The session is the realised cell of `design/tables/TUT.json`: the map, tile layout, world seed and feedback maximum come from it, the texts and hints from this file. Two assets: `TUT_S1` (the cell as realised) and
+    `TUT_M1` (its transposed copy, the other counterbalance group's: `counterbalance.py`)."""
     from design import tabled
     c = next(c for c in tabled.realized(CODE)["cells"] if c["status"] == "ok")
     m, s = c["map"], c["settings"]
-    valuemap = value_maps.ValueMap(tuple(value_maps.Bump(**b) for b in m["bumps"]), m["noise"], m["equaliser"])
-    fields = _fields({"tileRadius": s["tile_radius"]}, c["world_seed"], valuemap)
-    return [Instance(f"{CODE}_S1", fields,
+    base = value_maps.ValueMap(tuple(value_maps.Bump(**b) for b in m["bumps"]), m["noise"], m["equaliser"])
+    out = []
+    for kind, valuemap in (("S", base), ("M", base.transposed())):
+        fields = _fields({"tileRadius": s["tile_radius"]}, c["world_seed"], valuemap)
+        out.append(Instance(f"{CODE}_{kind}1", fields,
                      {"sessionDuration": SECONDS, "instructionsFile": f"Experiments/{CODE}/instructions_S1.txt", "hintsFile": f"Experiments/{CODE}/hints_S1.txt", "sessionLabel": LABEL, "controlsReminder": CONTROLS_REMINDER,
                       "scoreCaptionForaging": "Points earned from harvesting bushes", "scoreCaptionSelection": "Points earned from selecting bushes",
                       "scoreNote": "**Payment** is based on total points earned",
                       "isPractice": True, "crosshairRadius": CROSSHAIR_RADIUS, "crosshairRingSizeDeg": CROSSHAIR_RING_DEG, **FEEDBACK_FIELDS, "rewardFeedbackMax": float(c["feedback_max"]), **SELECTION_FIELDS, **{k: v for k, v in DENSE_SELECTION_FIELDS.items() if not k.startswith("selectionTimes")}, **TUT_SCHEDULE},
-                     {"experiment": CODE, "index": 1, "cell": "tutorial", "tutorial": True, "knobs": c["knobs"], "world_seed": c["world_seed"], "calibrator": c["calibrator"], **valuemap.describe()})]
+                     {"experiment": CODE, "index": 1, "cell": "tutorial", "tutorial": True, "knobs": c["knobs"], "world_seed": c["world_seed"], "calibrator": c["calibrator"], "transposed": kind == "M", **valuemap.describe()}))
+    return out
+
+
+def groups():
+    import counterbalance
+    base = instances()[0]
+    dom = counterbalance.dominant(base.design["value_map"]["bumps"])
+    return {g: [counterbalance.names(CODE, 1, g, dom)] for g in counterbalance.GROUPS}
 
 
 def texts():

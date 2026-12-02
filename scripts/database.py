@@ -28,6 +28,7 @@ the request body, never in argv or a file. Secrets reach the functions on their 
 import argparse
 import getpass
 import hashlib
+import itertools
 import json
 import os
 import re
@@ -82,7 +83,7 @@ def sessions_in_build(commit, code, repo=PROJECT_ROOT):
     if asset.returncode != 0:
         raise ValueError(f"no experiment asset for {code} at {commit}: {asset.stderr.strip()}")
     listed = asset.stdout.split("\n  sessions:\n", 1)[1]
-    return sum(1 for line in listed.split("\n") if line.startswith("  - "))
+    return len(list(itertools.takewhile(lambda line: line.startswith("  - "), listed.split("\n"))))      # group A's list only: `sessionsB` (group B's, the same length) follows it
 
 
 def register_worlds(conn, directory=WORLD_DIR):
