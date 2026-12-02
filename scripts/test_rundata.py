@@ -140,7 +140,7 @@ def test_archive_worlds_takes_the_files_from_git_at_the_build_commit(tmp_path, c
     git("commit", "-q", "-m", "worlds")
     sha = hashlib.sha256(blob).hexdigest()
     out = tmp_path / "out"
-    database.archive_worlds("HEAD", [{"world_file": name, "world_sha256": sha}, {"world_file": name, "world_sha256": "0" * 64}], out, repo=repo)
+    database.archive_worlds("HEAD", [{"world_file": name, "world_sha256": sha}, {"world_file": name, "world_sha256": "0" * 64}, {"world_file": name, "world_sha256": None}], out, repo=repo)
     assert (out / "_worlds" / f"{sha[:8]}_{name}").read_bytes() == blob
     assert [p.name for p in (out / "_worlds").iterdir()] == [f"{sha[:8]}_{name}"]          # the file with a wrong sha is not written
     assert "not in git" in capsys.readouterr().err

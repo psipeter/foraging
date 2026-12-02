@@ -213,7 +213,7 @@ def archive_worlds(commit, sessions, out_root, repo=PROJECT_ROOT):
     archive = Path(out_root) / "_worlds"
     for s in sessions:
         for name, sha in ((s["world_file"], s["world_sha256"]),):
-            target = archive / f"{sha[:8]}_{name}" if name else None
+            target = archive / f"{sha[:8]}_{name}" if name and sha else None          # a session whose world never loaded (the file was missing) has no hash: nothing to archive
             if target is None or target.exists():
                 continue
             # an experiment's folder, or (a build from before experiments) the flat Worlds folder
