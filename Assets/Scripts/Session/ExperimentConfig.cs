@@ -148,13 +148,14 @@ public class ExperimentConfig : ScriptableObject
         return files;
     }
 
-    // The files to have before the experiment starts: every session's (the browser downloads them when the experiment is chosen).
+    // The files to have before the experiment starts: every session's of the participant's counterbalance group (the browser downloads them when the experiment is chosen).
     public List<string> FilesToStart()
     {
         var files = new List<string>();
-        for (int i = 0; i < sessions.Count; i++)
+        List<SessionConfig> played = SessionsFor(StudyGroup.Current());
+        for (int i = 0; i < played.Count; i++)
         {
-            files.AddRange(FilesOf(sessions[i]));
+            files.AddRange(FilesOf(played[i]));
         }
 
         return files;
