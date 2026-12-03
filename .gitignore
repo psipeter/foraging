@@ -99,6 +99,8 @@ InitTestScene*.unity*
 /[Aa]ssets/[Ii]nit[Tt]est[Ss]cene*.unity*
 *.slnx
 ForagingData/
+# dated copies of the pilot/test data kept beside it (participant data, like ForagingData/)
+ForagingData-*/
 
 # Python tooling
 /venv/
