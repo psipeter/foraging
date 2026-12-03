@@ -99,10 +99,18 @@ create view if not exists fruits as
 
 def _fetch(query, select, order, run_ids):
     ids = ",".join(f"'{uuid.UUID(r)}'" for r in run_ids)      # ids come from the server; the parse makes sure nothing else is pasted in
-    rows = []
+    keys = [c.strip() for c in order.split(",")]
+    rows, seen, offset = [], set(), 0
     while True:
-        page = query(f"{select} where run_id = any(array[{ids}]::uuid[]) order by {order} limit {PAGE} offset {len(rows)}")
-        rows += page
+        page = query(f"{select} where run_id = any(array[{ids}]::uuid[]) order by {order} limit {PAGE} offset {offset}")
+        offset += len(page)
+        # A participant still playing inserts rows between two pages, which shifts the offset and returns a row at a page boundary twice
+        # (inserts only add repeats, never skip a row), so keep each primary key once.
+        for row in page:
+            key = tuple(row[k] for k in keys)
+            if key not in seen:
+                seen.add(key)
+                rows.append(row)
         if len(page) < PAGE:
             return rows
 
@@ -138,6 +146,11 @@ def _store_run(con, out, run, sessions, events, chunks, sets):
     for s in sessions:
         index = s["session_index"]
         ev = events[index]
+        seqs = [e["seq"] for e in ev]
+        if len(set(seqs)) != len(seqs):
+            dup = sorted({q for q in seqs if seqs.count(q) > 1})
+            raise ValueError(f"run {run_id} session {index}: the server returned {len(seqs) - len(set(seqs))} repeated event seq values (first: {dup[:5]}) "
+                             f"in {len(seqs)} rows; sessions rows for this run: {[x['session_index'] for x in sessions]}")
         database.write_session_rows(out, run_id, s, ev, [dict(c, data=base64.b64decode(c["data"])) for c in chunks[index]],
                                         sets[index])
         con.execute("insert into sessions values (" + ",".join("?" * 23) + ")", _session_row(s, ev, sets[index], run.get("experiment")))

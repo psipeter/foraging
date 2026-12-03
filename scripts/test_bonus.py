@@ -54,3 +54,19 @@ def test_a_participant_marked_paid_is_left_out_and_status_lists_everyone_who_con
 def test_the_rates_are_read_from_the_experiment_assets():
     got = bonus.rates(["PCX", "PSC"])
     assert got["PCX"][1] > 0 and got["PSC"][2] == 100.0
+
+
+def test_sheet_lists_cash_outs_and_tentatively_the_stopped_and_waits_for_those_still_playing(root):
+    con = sqlite3.connect(root / human_data.DB_NAME)
+    for pid, last in (("a" * 24, "2026-12-01T12:00:00+00:00"), ("b" * 24, "2026-12-01T12:00:00+00:00"), ("c" * 24, "2026-12-01T14:50:00+00:00"), ("d" * 24, "2026-12-01T14:50:00+00:00")):
+        con.execute("insert into payees values (?,?,?,?,?,?,?)", (pid, pid, "2026-12-01T10:00:00+00:00", "2026-12-01T12:00:00+00:00" if pid[0] == "a" else None, "S", "x", None))
+        con.execute("insert into participants (run_id, participant_id, experiment, status, started_at, finished_at, last_event, participant) values (?,?,?,?,?,?,?,?)",
+                    (f"r{pid[0]}", pid, "PCX", "finished", "2026-12-01T09:00:00+00:00", "2026-12-01T10:30:00+00:00", last, pid))
+        con.execute("insert into sessions (run_id, session_index, practice, completed, foraging_points, ranking_points) values (?,?,?,?,?,?)", (f"r{pid[0]}", 0, 0, 1, 1000 if pid[0] != "d" else 0, 0))
+    con.execute("update participants set status = 'in_progress', finished_at = null where participant = ?", ("d" * 24,))
+    con.commit()
+    table, approve, owed = bonus.sheet(root, RATE, as_of="2026-12-01T15:00:00+00:00", idle_minutes=60)
+    status = dict(zip(table["prolific_id"], table["bonus_status"]))
+    assert status["a" * 24] == "cashed out" and status["b" * 24] == "stopped" and status["c" * 24] == "playing" and status["d" * 24] == "playing, not yet approved"
+    assert dict(owed) == {"a" * 24: "0.10", "b" * 24: "0.10"}
+    assert approve == ["a" * 24, "b" * 24, "c" * 24]
