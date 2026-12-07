@@ -39,11 +39,11 @@ def test_targets_alternate_and_groups_are_opposite():
 
 def test_shipped_design_alternates_for_both_groups():
     sequence = {g: [] for g in cb.GROUPS}
-    for code in ("TUT", "PCX", "PSC", "PSP"):
+    for code in ("TUT", "PCX", "PSC"):          # PSP is hidden; the tutorial's S2 is not in the sequence (it alternates inside the tutorial)
         groups = tabled.groups_of(code) if code != "TUT" else __import__("design.TUT", fromlist=["groups"]).groups()
         assert groups["A"] != groups["B"]
         for g in cb.GROUPS:
-            sequence[g] += groups[g]
+            sequence[g] += groups[g][:1] if code == "TUT" else groups[g]
     assert all(len(v) == len(cb.SEQUENCE) for v in sequence.values())
     for g in cb.GROUPS:
         for name, (code, n) in zip(sequence[g], cb.SEQUENCE):

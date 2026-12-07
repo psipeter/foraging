@@ -88,6 +88,13 @@ public class SessionTimerUI : MonoBehaviour
             return;
         }
 
+        bool visible = !sunController.Untimed || sunController.ClockRevealed;       // hidden through the untimed start of a tutorial, until its hint reveals it
+        timerText.enabled = visible;
+        if (_timerPlate != null)
+        {
+            _timerPlate.enabled = visible;
+        }
+
         if (sunController.SessionComplete)
         {
             timerText.text = "00:00";

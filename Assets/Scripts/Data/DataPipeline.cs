@@ -112,7 +112,7 @@ public class DataPipeline : MonoBehaviour
         _notice = null;
         ExperimentConfig experiment = GameManager.ActiveExperiment;
         bool counts = experiment == null || experiment.CountsTowardTotal;                 // a practice experiment shows no points and no completion code
-        bool codeShown = counts && MenuFlow.CarriesCode(experiment != null ? experiment.Code : null, ParticipantSession.Standings, ExperimentCatalog.Load());
+        bool codeShown = MenuFlow.CarriesCode(experiment != null ? experiment.Code : null, ParticipantSession.Standings, ExperimentCatalog.Load());
         if (_feedback == null)
         {
             _feedback = CompletionScreen.Show(experiment != null ? experiment.Title : "Experiment",

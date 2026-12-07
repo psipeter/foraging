@@ -246,7 +246,7 @@ public class Bootstrap : MonoBehaviour
 
         bool back = false;
         CompletionScreen screen = null;
-        bool codeShown = counts && MenuFlow.CarriesCode(code, ParticipantSession.Standings, _catalog);
+        bool codeShown = MenuFlow.CarriesCode(code, ParticipantSession.Standings, _catalog);
         screen = CompletionScreen.Show(title, counts ? points : (float?)null, run.completion_code, codeShown,
             text => StartCoroutine(ParticipantSession.SendFeedback(_settings, run.run_id, text, ok =>
                 screen.SetStatus(ok ? "Thank you, your feedback was saved." : "Your feedback could not be sent. You can try again.", false))),

@@ -69,6 +69,7 @@ public class SelectionBreak : MonoBehaviour
     public float SecondsLeft { get; private set; }
 
     private bool Dense => _pool != null && _pool.layout == "grid";
+    private bool Untimed => _breakNumber <= _config.SelectionUntimedBreaks;          // no time limit and no countdown (SessionConfig.selectionUntimedBreaks)
     private bool TimesMode => _config.SelectionTimes.Length > 0;
     private bool Minigame => _config.SelectionStyle == "minigame";
 
@@ -167,6 +168,10 @@ public class SelectionBreak : MonoBehaviour
         selectionBreak._harvestUI = harvestUI;
         selectionBreak._log = log;
         selectionBreak._timer = timer;
+        if (config.SelectionFinal)
+        {
+            sun.EndHeld = true;                            // the session does not end at the clock's 0 until the final selection has been played
+        }
         selectionBreak._pool = pool;
         if (ResumeInfo.MidSession(GameManager.CurrentSessionIndex))
         {
@@ -287,6 +292,13 @@ public class SelectionBreak : MonoBehaviour
             }
         }
 
+        if (_config.SelectionFinal && _sun.EndHeld && _sun.SessionTimeRemaining <= 0f)
+        {
+            _harvest.CancelBout();                         // the clock ran out: the final selection starts now, just before the end screen
+            StartCoroutine(RunBreak());
+            return;
+        }
+
         if (TimesMode)
         {
             TickSchedule();
@@ -296,6 +308,11 @@ public class SelectionBreak : MonoBehaviour
             }
 
             return;
+        }
+
+        if (_player == null || _world == null)
+        {
+            return;                // (seen as a NullReferenceException here in the Editor console after playtests of the leaving-based selection, cause not found: the scene was being torn down, or the player was not there yet)
         }
 
         Vector3 p = _player.transform.position;
@@ -376,9 +393,9 @@ public class SelectionBreak : MonoBehaviour
     // of the away time passes in foraging after the break (AwayCatchUp keeps it until the break is over).
     public float FastForward(float away)
     {
-        if (!_setLive)
+        if (!_setLive || Untimed)
         {
-            return 0f;
+            return 0f;                                    // (an untimed set has no countdown to use the time)
         }
 
         float used = Mathf.Min(away, Mathf.Max(_config.SelectionSeconds - _setClock, 0f));
@@ -530,6 +547,11 @@ public class SelectionBreak : MonoBehaviour
 
         Active = false;
         _sun.ClockHeld = false;
+        if (_config.SelectionFinal && _sun.SessionTimeRemaining <= 0f)
+        {
+            _sun.EndHeld = false;                          // that was the final selection: the session is complete and the end screen follows
+        }
+
         _timer?.SetPaused(false);
         _lastEnd = _config.SessionDuration - _sun.SessionTimeRemaining;
         _bushesSinceBreak.Clear();
@@ -662,7 +684,7 @@ public class SelectionBreak : MonoBehaviour
 
             _setClock += Time.deltaTime;
             SecondsLeft = Mathf.Max(0f, _config.SelectionSeconds - _setClock);
-            if (_setClock >= _config.SelectionSeconds)
+            if (!Untimed && _setClock >= _config.SelectionSeconds)
             {
                 timedOut = true;
                 break;
@@ -860,7 +882,7 @@ public class SelectionBreak : MonoBehaviour
                 break;
             }
 
-            if (_setClock >= _config.SelectionSeconds)
+            if (!Untimed && _setClock >= _config.SelectionSeconds)
             {
                 _harvest.CancelBout();
                 timedOut = true;
@@ -952,8 +974,16 @@ public class SelectionBreak : MonoBehaviour
         }
 
         float points = _config.IsPractice ? 0f : worth;
-        Points += worth;
-        PaidPoints += points;
+        if (!_config.SelectionScoreFinalOnly)
+        {
+            Points += worth;
+            PaidPoints += points;
+        }
+        else if (_config.SelectionFinal && _sun.SessionTimeRemaining <= 0f)
+        {
+            Points = worth;                                // the session's selection score is the final selection's alone (the earlier sets' own scores are logged as usual)
+            PaidPoints = points;
+        }
         OnSetScored?.Invoke();
         if (_log == null)
         {
@@ -1208,11 +1238,15 @@ public class SelectionBreak : MonoBehaviour
             rect.offsetMin = Vector2.zero;
             rect.offsetMax = Vector2.zero;
             Color plate = new Color(0.06f, 0.067f, 0.09f, 0.55f);
-            string bannerText = UiStyle.Chips(_config.SelectionText);          // [Key] in the text is a key chip
-            TextMeshProUGUI banner = UiStyle.Label(_hud.transform, "Banner", bannerText, 32f, TextAlignmentOptions.Center, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), Color.white);
-            banner.font = UiStyle.BoldFont != null ? UiStyle.BoldFont : banner.font;
-            float bannerWidth = Mathf.Clamp(banner.GetPreferredValues(bannerText, 4000f, 0f).x + 100f, 560f, 1700f);          // the plate is as wide as its line
-            UiStyle.HudPlate(banner, new Vector2(0f, -64f), new Vector2(bannerWidth, 64f), 32f, plate, "BannerPlate");
+            if (!string.IsNullOrEmpty(_config.SelectionText))          // (an empty selectionText: no banner, the tutorial's objective says it)
+            {
+                string bannerText = UiStyle.Chips(_config.SelectionText);          // [Key] in the text is a key chip
+                TextMeshProUGUI banner = UiStyle.Label(_hud.transform, "Banner", bannerText, 32f, TextAlignmentOptions.Center, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), Color.white);
+                banner.font = UiStyle.BoldFont != null ? UiStyle.BoldFont : banner.font;
+                float bannerWidth = Mathf.Clamp(banner.GetPreferredValues(bannerText, 4000f, 0f).x + 100f, 560f, 1700f);          // the plate is as wide as its line
+                UiStyle.HudPlate(banner, new Vector2(0f, -64f), new Vector2(bannerWidth, 64f), 32f, plate, "BannerPlate");
+            }
+
             _counterText = Dense ? UiStyle.Label(_hud.transform, "Counter", "", 46f, TextAlignmentOptions.Center, new Vector2(1f, 1f), new Vector2(1f, 1f), Color.white) : null;
             if (_counterText != null)
             {
@@ -1221,7 +1255,7 @@ public class SelectionBreak : MonoBehaviour
 
             if (Minigame)
             {
-                HintPill confirm = HintPill.Create(_hud.transform, "ConfirmHint", 140f);          // where "Hold Space to harvest" is
+                HintPill confirm = HintPill.Create(_hud.transform, "ConfirmHint", 140f);
                 confirm.Show("Press [Enter] to confirm");
                 _confirmHint = confirm.gameObject;
                 _confirmHint.SetActive(false);
@@ -1233,6 +1267,14 @@ public class SelectionBreak : MonoBehaviour
 
         SecondsLeft = _config.SelectionSeconds;
         UpdateCounter();
+
+        bool timed = !Untimed;                              // the countdown and its plate are not shown in an untimed selection
+        _clockText.gameObject.SetActive(timed);
+        Transform countdownPlate = _clockText.transform.parent != null ? _clockText.transform.parent.Find("CountdownPlate") : null;
+        if (countdownPlate != null)
+        {
+            countdownPlate.gameObject.SetActive(timed);
+        }
 
         RefreshClock();
         _hudGroup.alpha = 0f;

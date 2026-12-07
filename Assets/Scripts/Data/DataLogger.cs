@@ -216,7 +216,19 @@ public class DataLogger : MonoBehaviour
             }
 
             harvestManager?.RestoreState(r.fruits_taken, r.running_total);
-            sunController?.SetSessionTime((float)(r.clock - r.held_seconds));      // the logged clock runs on through selection breaks; the session clock does not
+            if (sunController != null && sessionConfig.ClockHeldAtStart && !r.clock_started)
+            {
+                sunController.SetSessionTime(0f);                  // still in the untimed start: the clock waits for its hint
+            }
+            else
+            {
+                if (sessionConfig.ClockHeldAtStart)
+                {
+                    sunController?.StartClock();
+                }
+
+                sunController?.SetSessionTime((float)(r.clock - r.held_seconds));      // the logged clock runs on through the untimed start and selection breaks; the session clock does not
+            }
         }
 
         _poseRestored = true;

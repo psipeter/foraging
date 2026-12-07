@@ -73,6 +73,15 @@ public class HarvestManager : MonoBehaviour
 
     // Continuing an interrupted session: the fruits already taken per bush and the score so far (the open bout and the progress
     // on a fruit being picked are not restored; they start over).
+    // The foraging score goes back to 0 (the tutorial's timed lesson starts from zero so the participant can compare); returns what it was. The fruit that follow carry totals from 0 (`score_reset` is logged by the caller).
+    public float ResetScore()
+    {
+        float before = _runningTotal;
+        _runningTotal = 0f;
+        OnScoreChanged?.Invoke(_runningTotal);
+        return before;
+    }
+
     public void RestoreState(TreeCount[] taken, float runningTotal)
     {
         foreach (Tree tree in FindObjectsByType<Tree>(FindObjectsSortMode.None))

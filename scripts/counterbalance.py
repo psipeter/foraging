@@ -1,6 +1,6 @@
 """Counterbalance of which feature dominates the value map (PI and the lab's PI, 2026-12-02).
 
-Every participant is in group A or B. Down the whole progression (TUT, PCX S1-3, PSC S1-3, PSP S1-3, in that fixed order) the dominant feature of the value map alternates from session to session:
+Every participant is in group A or B. Down the whole progression (TUT, PCX S1-3, PSC S1-3, in that fixed order; PSP S1-3 followed until 2026-12-04, when sparsity was disabled) the dominant feature of the value map alternates from session to session:
 group A shape, colour, shape, ...; group B colour, shape, colour, ... The **dominant** feature is the one the map is narrower along (the value changes faster along it); a map with no such
 feature (round, or a 45 degree diagonal) is *neutral* and only has its peak mirrored. A group's session is the base realised cell (`<code>_S<n>`) or its **transposed** copy (`<code>_M<n>`,
 `ValueMap.transposed`: shape and colour swapped everywhere), whichever has the dominant feature the group's pattern asks for (a neutral session: B the base, A the copy).
@@ -16,7 +16,7 @@ import numpy as np
 
 import world
 
-SEQUENCE = [("TUT", 1)] + [(code, n) for code in ("PCX", "PSC", "PSP") for n in (1, 2, 3)]
+SEQUENCE = [("TUT", 1)] + [(code, n) for code in ("PCX", "PSC") for n in (1, 2, 3)]          # (PSP, sparsity, is disabled: design/PSP.py ENABLED, 2026-12-04; it came after PSC, so no other session moves)
 GROUPS = ("A", "B")
 NEUTRAL_RATIO = 1.15            # spreads along the two features within 15 percent of each other: no dominant feature
 

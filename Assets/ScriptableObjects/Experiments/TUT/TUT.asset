@@ -17,11 +17,13 @@ MonoBehaviour:
   requires: []
   sessions:
   - {fileID: 11400000, guid: aecbcb8d9d53b500c98359491a2fc8a0, type: 2}
+  - {fileID: 11400000, guid: e2443013db61b29c9bc887fba55f8960, type: 2}
   sessionsB:
   - {fileID: 11400000, guid: 33e50ca446530b3bf9f41b36b6c8312e, type: 2}
+  - {fileID: 11400000, guid: 73bc7de777c95c994a96f1dd68ee0cdb, type: 2}
   countsTowardTotal: 0
   estimatedMinutes: 0
   typicalPoints: 0
-  paymentFinish: 0
+  paymentFinish: 1.5
   paymentBonus: 0
   paymentBonusPoints: 100

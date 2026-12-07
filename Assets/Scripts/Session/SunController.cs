@@ -40,10 +40,23 @@ public class SunController : MonoBehaviour
     private float SessionDuration =>
         sessionConfig != null ? sessionConfig.SessionDuration : 120f;
 
-    public bool SessionComplete => sessionTime >= SessionDuration;
+    public bool SessionComplete => sessionTime >= SessionDuration && !EndHeld;
+
+    // True while the session's end waits for a final selection (SessionConfig.selectionFinal: SelectionBreak sets it and clears it when that selection is over): the clock stops at the duration and the session is not complete.
+    public bool EndHeld { get; set; }
 
     // While held the session clock does not advance (a selection break): the timer, the sun and the end of the session wait.
     public bool ClockHeld { get; set; }
+
+    // True from the start of a session with SessionConfig.clockHeldAtStart until StartClock (the tutorial's untimed part): the clock is held at 0, so the sun stays at its start, and the timer is hidden unless revealed.
+    public bool Untimed { get; private set; }
+    public bool ClockRevealed { get; set; }
+
+    public void StartClock()
+    {
+        Untimed = false;
+        ClockRevealed = true;
+    }
 
     // True while the selection minigame (SelectionStage) lights its own scene: the sun, the ambient and the exposure are left alone, so every selection looks the same.
     public bool LightingHeld { get; private set; }
@@ -97,6 +110,7 @@ public class SunController : MonoBehaviour
 
     private void Start()
     {
+        Untimed = sessionConfig != null && sessionConfig.ClockHeldAtStart;
         if (mainCamera != null)
         {
             mainCamera.clearFlags = CameraClearFlags.Skybox;
@@ -150,9 +164,13 @@ public class SunController : MonoBehaviour
             return;
         }
 
-        if (!ClockHeld)
+        if (!ClockHeld && !Untimed)
         {
             sessionTime += Time.deltaTime;
+            if (EndHeld)
+            {
+                sessionTime = Mathf.Min(sessionTime, SessionDuration);
+            }
         }
 
         if (LightingHeld)

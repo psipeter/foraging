@@ -16,13 +16,24 @@ MonoBehaviour:
   worldSeed: 9203
   isPractice: 0
   freezeSun: 0
+  clockHeldAtStart: 0
+  patchWalls: 0
+  memoryAid: 0
+  memoryAidFruitAlpha: 0.5
+  memoryAidFruitGray: 0.5
+  memoryAidCanopyAlpha: 0.8
+  memoryAidCanopyGray: 0.4
+  memoryAidLabelFullSizeDistance: 15
   selectionEvery: 1
   selectionLeavings: 
   selectionSets: 1
   selectionSeconds: 30
+  selectionFinal: 1
+  selectionScoreFinalOnly: 0
+  selectionUntimedBreaks: 0
   selectionCooldown: 0
   selectionSettleDepth: 0
-  selectionPoolSets: 5
+  selectionPoolSets: 4
   selectionFadeSeconds: 0.4
   selectionGraySeconds: 0.25
   selectionFruitSeconds: 0.05
@@ -42,11 +53,9 @@ MonoBehaviour:
   selectionPlusDifficulty: free
   selectionPlusMinSeparation: 0.08
   selectionTimes:
-  - 30
-  - 60
+  - 45
   - 90
-  - 120
-  - 150
+  - 135
   selectionMaxWait: 10
   selectionPicks: 5
   selectionGridSpacing: 7
@@ -91,19 +100,31 @@ MonoBehaviour:
   scoreCaptionForaging: 
   scoreCaptionSelection: 
   scoreNote: 
+  scoreBarMarks:
+  - 657
+  - 1015
+  scoreMoneyPer100Points: 0
+  scoreHint: 
+  scoreBarLabels:
+  - harvest everything
+  - perfect forager
   allowPause: 0
   awayThresholdSeconds: 5
-  controlsReminder: 
-  controlsReminderOpacity: 0.35
+  controlsReminder: 'Mouse / Arrows: look. + / -: look sensitivity. W / S: walk.
+    Space: hold to harvest'
+  controlsToggle: 1
+  controlsAutoShowSeconds: 15
+  controlsReminderSelection: 'Mouse / Arrows: move cursor. Space / Click: select
+    or unselect. Enter: confirm'
   rewardFunction:
     bumps:
-    - centerShape: 0.46060508
-      centerColor: 0.57134086
-      width: 0.30374473
-      widthColor: 0.15055153
-      angle: 46.4644
-      height: 7.9716563
-  rewardStd: 0.6
+    - centerShape: 0.5170901
+      centerColor: 0.4471402
+      width: 0.32955977
+      widthColor: 0.16302796
+      angle: 43.83993
+      height: 6
+  rewardStd: 0.5
   targetFrameRate: 120
   uploadGraceSeconds: 4
   playerMoveSpeed: 11.25
@@ -145,7 +166,7 @@ MonoBehaviour:
   spentTint: {r: 0.55, g: 0.5, b: 0.42, a: 1}
   fruitPopDuration: 0.15
   showHarvestHint: 1
-  rewardFeedbackMax: 8
+  rewardFeedbackMax: 6
   rewardSizeScaling: 1
   popupScale: 1.7
   popupExtraScale: 0.9
@@ -193,20 +214,18 @@ MonoBehaviour:
   layout: tiles
   assignment: tiles
   rewardStage: 
-  designJson: '{"anchor": {"agent": "learner", "check_points": {"learner": 1090,
-    "nearest": 1017, "oracle": 1556}, "duration": 180.0, "points": 1125.0, "rate":
-    6.25}, "calibrator": 1, "cell": 3, "experiment": "PCX", "index": 3, "instance":
+  designJson: '{"calibrator": 3, "cell": 3, "experiment": "PCX", "index": 3, "instance":
     "PCX_S3", "knobs": {"angle": [40, 50], "aspect": 1.0, "center": [0.4, 0.6], "class":
-    "nonseparable", "corner": [1, 1], "gini": 0.55, "interaction": 0.4, "travel_time":
+    "nonseparable", "corner": [1, 1], "gini": 0.5, "interaction": 0.4, "travel_time":
     5.0, "world_seed": 9203}, "nuisance_draw": 0, "transposed": false, "value_map":
-    {"bumps": [{"angle": 46.46439998978633, "center_color": 0.571340838757656, "center_shape":
-    0.4606050868873423, "height": 4.0, "width": 0.30374472748730985, "width_color":
-    0.15055152150198786}], "equaliser": {"type": "gain", "value": 1.9929140832595218},
-    "noise": {"sd": 0.6, "type": "flat"}}, "value_map_descriptors": {"effective_weight_color":
-    8.0473, "effective_weight_shape": 8.4054, "effective_weight_total": 16.4527,
-    "fraction_above_half_max": 0.1948, "gini": 0.55, "interaction": 0.4, "log_interaction":
-    0.598, "max": 7.9715, "mean": 2.0798, "min": 0.0, "nonlinearity": 0.9401, "range":
-    7.9715, "shape_share": 0.5109}, "world_seed": 9203}'
+    {"bumps": [{"angle": 43.83993104071264, "center_color": 0.4471401754326552, "center_shape":
+    0.5170900656814682, "height": 6.0, "width": 0.3295597759524442, "width_color":
+    0.163027958519193}], "equaliser": {"type": "gain", "value": 1.0}, "noise": {"sd":
+    0.5, "type": "flat"}}, "value_map_descriptors": {"effective_weight_color": 6.5364,
+    "effective_weight_shape": 6.3531, "effective_weight_total": 12.8895, "fraction_above_half_max":
+    0.2295, "gini": 0.5, "interaction": 0.4, "log_interaction": 0.6147, "max": 5.9995,
+    "mean": 1.7944, "min": 0.0001, "nonlinearity": 0.9678, "range": 5.9994, "shape_share":
+    0.4929}, "world_seed": 9203}'
   shapeVaries: 1
   shapeWhenFixed: 0.5
   colorVaries: 1
@@ -221,12 +240,12 @@ MonoBehaviour:
   fruitExposureCompensation: 1
   canopyTintDark: {r: 0.55, g: 0.7, b: 0.65, a: 1}
   canopyTintLight: {r: 1.3, g: 1.2, b: 1.3, a: 1}
-  tileRadius: 49.79646
+  tileRadius: 46.33236
   tileRampWidth: 14
   tileMoistureLevels: 4
-  tileBushes: 9
-  tileClusterRadius: 15
-  tileClusterSpacing: 10
+  tileBushes: 7
+  tileClusterRadius: 12
+  tileClusterSpacing: 8
   tileArrangement: random
   tilePlacement: balanced
   tileCoverageMin: 0

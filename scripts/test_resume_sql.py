@@ -154,3 +154,29 @@ def test_a_break_ended_normally_after_a_resume_is_not_open(db):
     s = state(db, make_run(db, [(10, "rank_break_start", {"break": 1}), (11, "rank_break_end", {"break": 1, "aborted": True}), (12, "rank_break_start", {"break": 1, "resumed": True}),
                                 (16, "rank_break_end", {"break": 1})]))
     assert (s["open_break"], s["open_break_end_logged"]) == (0, False)
+
+
+def test_the_untimed_start_is_held_time_until_the_clock_starts(db):
+    cfg = {"clockHeldAtStart": True, "sessionDuration": 120.0}
+    waiting = state(db, make_run(db, [(0, "session_start", None), (20, "bout_end", None), (35, "hint_shown", {"id": "bout:4"})], config=cfg))
+    assert waiting["clock_started"] is False and waiting["held_seconds"] == pytest.approx(35.0)       # the whole clock so far is held: the foraging clock is 0
+    started = state(db, make_run(db, [(0, "session_start", None), (40, "clock_start", {"hint": "bout:4"}), (55, "fruit", None)], config=cfg))
+    assert started["clock_started"] is True and started["held_seconds"] == pytest.approx(40.0) and started["clock"] == pytest.approx(55.0)
+    with_break = state(db, make_run(db, [(40, "clock_start", {}), (50, "rank_break_start", {"break": 1}), (60, "rank_break_end", {"break": 1}), (70, "fruit", None)], config=cfg))
+    assert with_break["held_seconds"] == pytest.approx(50.0)                                           # the untimed 40 s and the 10 s break
+
+
+def test_a_session_that_starts_timed_is_unchanged_by_the_untimed_start(db):
+    s = state(db, make_run(db, [(0, "session_start", None), (30, "fruit", None)], config={"sessionDuration": 120.0}))
+    assert s["held_seconds"] == 0 and s["clock_started"] is False
+
+
+def test_a_break_inside_the_untimed_start_is_held_once(db):
+    cfg = {"clockHeldAtStart": True, "sessionDuration": 120.0}
+    still = state(db, make_run(db, [(10, "rank_break_start", {"break": 1}), (20, "rank_break_end", {"break": 1}), (35, "fruit", None)], config=cfg))
+    assert still["held_seconds"] == pytest.approx(35.0) and still["clock_started"] is False                 # the whole clock so far, the break inside it counted once
+    open_in = state(db, make_run(db, [(10, "rank_break_start", {"break": 1}), (15, "rank_set", {})], config=cfg))
+    assert open_in["held_seconds"] == pytest.approx(15.0)
+    started = state(db, make_run(db, [(10, "rank_break_start", {"break": 1}), (20, "rank_break_end", {"break": 1}), (40, "clock_start", {}),
+                                      (50, "rank_break_start", {"break": 2}), (60, "rank_break_end", {"break": 2}), (70, "fruit", None)], config=cfg))
+    assert started["held_seconds"] == pytest.approx(40.0 + 10.0)                                            # the untimed 40 s, then the later break

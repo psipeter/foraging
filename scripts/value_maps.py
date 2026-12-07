@@ -280,32 +280,6 @@ def map_proxies(valuemap, quantile=0.9):
             f"q{int(100 * quantile)}_bush_value": float(np.quantile(r, quantile))}
 
 
-def solve_gain(valuemap, proxy, target, lo=0.05, hi=20.0, rel_tol=0.01, max_steps=15, gain_tol=0.015):
-    """The map with an equaliser gain at which `proxy(map)` equals `target` (within `rel_tol`): `proxy` is a function of a ValueMap (a key of `map_proxies` by name, or any callable, for example the
-    points a reference policy earns, `factors.policy_points`). The proxy is taken to follow a power of the gain (about the first power: the points rise in proportion), the exponent estimated from the
-    last two evaluations, and each step moves the gain to where that law reaches the target. A learning agent's points are a jagged function of the gain, so the steps stop, and the gain with the value
-    nearest the target is returned, once the gains on the two sides of the target are within `gain_tol` (a share) of each other, even if the value is not within `rel_tol`: the caller checks.
-    Raises ValueError if the gain needed leaves `lo` to `hi`, or the steps do not settle."""
-    f = (lambda m: map_proxies(m)[proxy]) if isinstance(proxy, str) else proxy
-    with_gain = lambda g: ValueMap(valuemap.bumps, valuemap.noise, {"type": "gain", "value": float(g)})
-    gain, history, exponent = valuemap.gain(), [], 1.0
-    for _ in range(max_steps):
-        value = f(with_gain(gain))
-        history.append((gain, value))
-        if abs(value - target) <= rel_tol * abs(target):
-            return with_gain(gain)
-        below = [g for g, v in history if v < target]
-        above = [g for g, v in history if v >= target]
-        if below and above and min(above) / max(below) - 1.0 <= gain_tol:
-            return with_gain(min(history, key=lambda gv: abs(gv[1] - target))[0])
-        if len(history) >= 2 and history[-1][1] > 0 and history[-2][1] > 0 and abs(np.log(history[-1][0] / history[-2][0])) > 1e-6:
-            exponent = float(np.clip(np.log(history[-1][1] / history[-2][1]) / np.log(history[-1][0] / history[-2][0]), 0.5, 2.0))
-        gain *= (target / max(value, 1e-9)) ** (1.0 / exponent)
-        if not lo <= gain <= hi:
-            raise ValueError(f"a target of {target} needs a gain of about {gain:.3g}, outside {lo} to {hi}")
-    raise ValueError(f"the gain did not settle within {max_steps} steps for a target of {target} (last value {value:.4g})")
-
-
 LADDER = {"additive": additive, "multiplicative": multiplicative, "nonseparable": nonseparable}
 
 

@@ -74,24 +74,6 @@ def calibrate(params, travel_time=None):
     return travel_time_settings(params, travel_time) if travel_time is not None else {}
 
 
-def policy_points(session, agent="nearest", seeds=range(6), **overrides):
-    """A proxy for `value_maps.solve_gain`: a function of a ValueMap that returns the mean points the registry agent `agent` earns on one world per seed of `session` (the simulator; `overrides`,
-    for example `session_duration`, are `load_session` overrides) when the session pays that map. `nearest` and `oracle` are the reference policies of the plan (anchor c)."""
-    import sim
-    from agents import REGISTRY
-
-    def points(valuemap):
-        return float(sim.run_n(REGISTRY[agent], session, seeds, **{**overrides, **valuemap.compile()}).mean)
-    return points
-
-
-ANCHOR_AGENT = "learner"        # the registry agent whose points the gain holds equal across sessions: a mid-quality learner, whose parameters are to be tuned toward the human data over time (docs/DECISIONS.md, "The anchor is a mid-quality learner")
-ANCHOR_RATE = 6.25               # the points per second `ANCHOR_AGENT` earns over a whole session, averaged over many worlds, that the gain holds equal across sessions: 750 points in 120 s on the reference (FOR_S1, the additive map at gain 1, the default layout: 754 +- 7 on 40 worlds). A rate, so a session of any length has its own anchor (the learner's points grow about in proportion to the time)
-def anchor_points(duration):
-    """The points the anchor agent should earn in a session of `duration` seconds."""
-    return ANCHOR_RATE * float(duration)
-
-
 FRUIT_CAP = 9                   # the per-fruit range of every session is 0 to this (PI, 2026-11-17)
 MAX_PEAK = 9.0                  # the best bush is worth at most this (PI, 2026-11-18: it was 8, so that a fruit of the best bush stayed at or below FRUIT_CAP with the noise; the aim is no double-digit bush, so a few fruits of the best bushes can pay over FRUIT_CAP: `measure` reports their share)
 
@@ -117,58 +99,22 @@ def check(session, valuemap, settings, seeds, agents=("nearest", "oracle"), leav
 PLACEMENT = {"tile_placement": "balanced", "tile_sum_tol": 1.0}      # how the pool is dealt in realised sessions (equal patch totals, PI 2026-11-18; the design modules' TILE_FIELDS say the same)
 
 
-def realize(session, gini, interaction, klass, travel_time, anchor=None, agent=ANCHOR_AGENT, seeds=range(12), check_seeds=range(1000, 1040), tolerance=0.05, steps=4, max_peak=MAX_PEAK, corner=(1.0, 1.0), aspect=1.0, seed=0, center=(0.0, 1.0), gain=None, at=(0.5, 0.5), angle=(15.0, 75.0), **overrides):
-    """A session from three knobs (milestone 3's calibrators together): the Gaussian with the stated sparsity (`gini`) and complexity (`klass`, `interaction`), the tile layout with the stated `travel_time`
-    (the pool of bushes placed at random: no diversity knob since 2026-11-18), and the gain at which `agent` earns `anchor` points in a session (default: `ANCHOR_RATE` times the session's duration). Returns {"map": the ValueMap (gain included), "settings": the layout settings,
-    "fields": the serialized SessionConfig fields of both, "achieved": `check` on fresh worlds, "within_tolerance": whether the anchor was met, "rounds": how many}.
+PEAK = 6.0                      # the best bush of every session is worth this: the height of the Gaussian, at gain 1 (PI, 2026-12-04). The gain is no longer solved: it held the points an anchor agent earns equal across sessions, which let the peak
+                                # range from 5 to 9; now the peak, and with it the meaning of the reward noise (0.5) and of the feedback scale, is the same in every session and the points differ with the difficulty
 
-    The points depend on the layout (a longer walk earns less) and the gain is solved for the layout (the layout does not depend on the gain now; the rounds remain for the learner's jagged points) on the worlds of `seeds`, round after round until the gain changes by less than 5 percent (at most `steps`; ValueError if it does not settle). Those few worlds give
-    the points a sampling error of several percent, so a correction pass follows: `check` on the fresh `check_seeds` (40 worlds, common to every session, so sessions are equal on the same worlds; the points of one world vary by a third under a high contrast, so against the population the standard error is about 5 percent), and while the points are off the
-    `anchor` by more than `tolerance` (a share) the gain is scaled by anchor / points, the layout re-solved for it and the session checked again (at most twice). `overrides` are `load_session`
-    overrides (for example `session_duration`). With a `gain` given the gain is not solved: the map takes it, the layout is calibrated for the travel time and the points are only measured (`within_tolerance` is then True, a pilot that varies the layout keeps the reward scale fixed). The `round` class puts a symmetric Gaussian at `at` (shape, colour). `corner`, `aspect` and `seed` are the nuisance of the map (which corner an additive map sits in and how its Gaussian is stretched, the start of the search that places the other bumps)."""
+
+def realize(session, gini, interaction, klass, travel_time, peak=PEAK, check_seeds=range(1000, 1040), max_peak=MAX_PEAK, corner=(1.0, 1.0), aspect=1.0, seed=0, center=(0.0, 1.0), at=(0.5, 0.5), angle=(15.0, 75.0), **overrides):
+    """A session from three knobs: the Gaussian with the stated sparsity (`gini`) and complexity (`klass`, `interaction`), whose height is `peak` (the best bush of the session; the Gini does not depend on it) at gain 1, and the tile layout with
+    the stated `travel_time` (the pool of bushes placed at random: no diversity knob since 2026-11-18). Nothing is solved for the points: `check` measures what the registry agents earn on fresh worlds, for information (the benchmarks of the score bar
+    are computed afterwards). Returns {"map": the ValueMap, "settings": the layout, "fields": the serialized SessionConfig fields of both, "achieved": `check` on `check_seeds`, "within_tolerance": True, "rounds": 0}. `overrides` are `load_session`
+    overrides (for example `session_duration`). Raises ValueError when the peak is over `max_peak` (the per-fruit cap), or when the Gaussian asked for does not exist (`calibrate_map`)."""
+    if max_peak is not None and peak > max_peak:
+        raise ValueError(f"the best bush would be worth {peak:.1f} points, over the cap of {max_peak}")
     base = load_session(session, **overrides)
-    anchor = anchor_points(base.session_duration) if anchor is None else anchor
-    shape_map = value_maps.calibrate_map(gini, interaction, klass, std=float(base.reward_std), corner=corner, aspect=aspect, seed=seed, center=center, at=at, angle=angle)
-    with_gain = lambda g: value_maps.ValueMap(shape_map.bumps, shape_map.noise, {"type": "gain", "value": float(g)})
-    layout = lambda m: {**calibrate(load_session(session, **overrides, **m.compile()), travel_time), **PLACEMENT}
-    measured = lambda m, s: check(session, m, s, check_seeds, agents=tuple(dict.fromkeys(("nearest", "oracle", agent))), **overrides)
-    off = lambda a: abs(a["points"][agent][0] / anchor - 1.0)
-    if gain is not None:
-        current = with_gain(gain)
-        settings = layout(current)
-        achieved = measured(current, settings)
-        peak = current.descriptors()["max"]
-        if max_peak is not None and peak > max_peak:
-            raise ValueError(f"the best bush would be worth {peak:.1f} points (gain {current.gain():.2f}), over the cap of {max_peak}")
-        return {"map": current, "settings": settings, "fields": {**current.fields(), **fields(settings)}, "achieved": achieved, "within_tolerance": True, "rounds": 0}
-    current, rounds = shape_map, 0
-    for rounds in range(1, steps + 1):
-        settings = layout(current)
-        solved = value_maps.solve_gain(shape_map, policy_points(session, agent, seeds, **overrides, **settings), anchor, rel_tol=0.03)
-        settled = abs(solved.gain() / current.gain() - 1.0) < 0.05
-        current = with_gain(solved.gain())
-        if max_peak is not None and current.descriptors()["max"] > max_peak * 1.15:
-            break                                                     # far over the cap already: no point in refining; the check below refuses it
-        if settled:
-            break
-    else:
-        raise ValueError(f"the gain and the layout did not settle in {steps} rounds (gain {current.gain():.3f}); change the travel time or raise `steps`")
-    achieved = measured(current, settings)
-    for _ in range(2):
-        if off(achieved) <= tolerance:
-            break
-        current = with_gain(current.gain() * anchor / achieved["points"][agent][0])
-        settings = layout(current)
-        achieved = measured(current, settings)
-    within = off(achieved) <= tolerance
-    peak = current.descriptors()["max"]
-    if max_peak is not None and peak > max_peak:                      # the anchor needs a peak over the cap: take the gain that puts the best bush at the cap, and keep it if the anchor still holds within the tolerance
-        clamped = with_gain(current.gain() * max_peak / peak)
-        achieved_clamped = measured(clamped, settings)
-        if off(achieved_clamped) > tolerance:
-            raise ValueError(f"the best bush would be worth {peak:.1f} points (gain {current.gain():.2f}), over the cap of {max_peak}: this sparsity cannot hold the anchor of {anchor:.0f} points within the per-fruit range of 0 to {FRUIT_CAP}, nor within {tolerance:.0%} of it at the cap")
-        current, achieved, within = clamped, achieved_clamped, True
-    return {"map": current, "settings": settings, "fields": {**current.fields(), **fields(settings)}, "achieved": achieved, "within_tolerance": within, "rounds": rounds}
+    shape_map = value_maps.calibrate_map(gini, interaction, klass, scale=float(peak), std=float(base.reward_std), corner=corner, aspect=aspect, seed=seed, center=center, at=at, angle=angle)
+    settings = {**calibrate(load_session(session, **overrides, **shape_map.compile()), travel_time), **PLACEMENT}
+    achieved = check(session, shape_map, settings, check_seeds, agents=tuple(dict.fromkeys(("nearest", "oracle", "learner"))), **overrides)
+    return {"map": shape_map, "settings": settings, "fields": {**shape_map.fields(), **fields(settings)}, "achieved": achieved, "within_tolerance": True, "rounds": 0}
 
 
 def fields(settings):

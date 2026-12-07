@@ -122,6 +122,11 @@ public class AwayCatchUp : MonoBehaviour
 
         float away = _pending;
         _pending = 0f;
+        if (_sun.Untimed)
+        {
+            return;                // no time limit yet (SessionConfig.clockHeldAtStart): time away costs nothing and the logged clock does not jump
+        }
+
         var skipped = new List<int>();
         float elapsed = _config.SessionDuration - _sun.SessionTimeRemaining;
         float session = _selection != null ? _selection.CatchUp(away, elapsed, skipped) : Mathf.Min(away, _sun.SessionTimeRemaining);

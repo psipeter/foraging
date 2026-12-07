@@ -48,7 +48,7 @@ def test_a_cell_no_draw_can_hold_is_inaccessible_with_its_reasons(monkeypatch):
 
 def test_the_world_is_the_cells_first_seed_unless_the_cell_gives_one_and_the_feedback_maximum_follows_the_peak(monkeypatch):
     record, _ = realize_with(monkeypatch)
-    assert record["world_seed"] == cells.FIRST_WORLD_SEED + 100 * 3 and record["anchor_points"] == factors.anchor_points(180.0) and record["duration"] == 180.0
+    assert record["world_seed"] == cells.FIRST_WORLD_SEED + 100 * 3 and record["duration"] == 180.0
     assert "candidate_points" not in record and "own_world_points" not in record
     assert record["feedback_max"] == 5 and record["peak"] == pytest.approx(5.0)                     # a map of peak 5 (gain 1): the best bush, rounded up
     realize, _ = stub_realize(())
@@ -78,9 +78,9 @@ def test_the_instances_are_the_realised_cells_in_order_with_the_realised_map_lay
     assert [i.name for i in inst] == ["ZZ_S1", "ZZ_S2"]                                         # the inaccessible cell has no session
     f, s, d = inst[0].fields, inst[0].session_fields, inst[0].design
     assert f["worldSeed"] == data["cells"][0]["world_seed"] and f["tileRadius"] == 69.3 and f["tilePlacement"] == "balanced" and f["tileSumTol"] == 1.0
-    assert f["rewardFunction.bumps.Array.size"] == 1 and f["rewardStd"] == 0.6
+    assert f["rewardFunction.bumps.Array.size"] == 1 and f["rewardStd"] == 0.5
     assert s["rewardFeedbackMax"] == 5.0 and s["pitchSemitoneRange"] == 12.0 and s["instructionsFile"] == "Experiments/ZZ/instructions_S1.txt" and s["sessionDuration"] == 180.0
-    assert d["cell"] == 3 and d["nuisance_draw"] == 0 and d["anchor"]["points"] == factors.anchor_points(180.0) and d["anchor"]["rate"] == factors.ANCHOR_RATE and d["anchor"]["check_points"]["learner"] == 752 and d["value_map"]["bumps"] and "gini" in d["value_map_descriptors"]
+    assert d["cell"] == 3 and d["nuisance_draw"] == 0 and d["value_map"]["bumps"] and "gini" in d["value_map_descriptors"]
 
 
 def test_a_design_module_over_realised_cells_builds_a_spec(monkeypatch):

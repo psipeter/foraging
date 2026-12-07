@@ -10,6 +10,9 @@ public static class ArrowGlyph
     public const string Name = "arrows";
     public const string Tag = "<sprite name=\"arrows\">";
 
+    // `[Ring]` in a text: the harvest ring of the crosshair on a bush (the same radii and colour as AimCrosshair's ring, full), about as tall as a key chip.
+    public static string RingTag => $"<color=#{ColorUtility.ToHtmlStringRGB(AimCrosshair.RingColor)}><sprite name=\"circle\" tint=1></color>";
+
     private const int Key = 64;              // a key's width and height in the texture, pixels
     private const int Gap = 6;
     private const int Pad = 2;
@@ -22,6 +25,8 @@ public static class ArrowGlyph
     private static TMP_SpriteAsset Build()
     {
         int w = Pad * 2 + Key * 3 + Gap * 2, h = Pad * 2 + Key * 2 + Gap;
+        int arrowsWidth = w;
+        w += Gap + Key;                                  // the circle's cell, to the right of the keys
         var texture = new Texture2D(w, h, TextureFormat.RGBA32, false) { name = "ArrowKeysGlyph", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
         var pixels = new Color32[w * h];
         // (column, row from the top, arrow direction): up over the middle, left, down and right below
@@ -29,6 +34,20 @@ public static class ArrowGlyph
         DrawKey(pixels, w, h, 0, 1, -1f, 0f);
         DrawKey(pixels, w, h, 1, 1, 0f, -1f);
         DrawKey(pixels, w, h, 2, 1, 1f, 0f);
+        float circleX = arrowsWidth + Gap + Key / 2f, circleY = h / 2f;
+        for (int y = 0; y < h; y++)
+        {
+            for (int x = arrowsWidth + Gap; x < w; x++)
+            {
+                float r = new Vector2(x + 0.5f - circleX, y + 0.5f - circleY).magnitude / (Key * 0.5f);       // as a fraction of the half size, like the ring sprite's own
+                float alpha = Mathf.Min(Coverage((r - AimCrosshair.RingOuter) * Key * 0.5f), Coverage((AimCrosshair.RingInner - r) * Key * 0.5f));
+                if (alpha > 0f)
+                {
+                    pixels[y * w + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(alpha * 255f));
+                }
+            }
+        }
+
         texture.SetPixels32(pixels);
         texture.Apply(false, true);
 
@@ -42,10 +61,14 @@ public static class ArrowGlyph
         asset.spriteInfoList = new System.Collections.Generic.List<TMP_Sprite>();      // a legacy table, empty: without it the first lookup tries to upgrade the asset and fails
         asset.UpdateLookupTables();
         // The glyph is as tall as a key chip (ChipHeight font sizes), its top where a chip's top is (0.72 of its height above the baseline).
-        var glyph = new TMP_SpriteGlyph(0, new GlyphMetrics(w, h, 0f, h * 0.72f, w), new GlyphRect(0, 0, w, h), 1f, 0);
+        var glyph = new TMP_SpriteGlyph(0, new GlyphMetrics(arrowsWidth, h, 0f, h * 0.72f, arrowsWidth), new GlyphRect(0, 0, arrowsWidth, h), 1f, 0);
         asset.spriteGlyphTable.Add(glyph);
         var character = new TMP_SpriteCharacter(0xFFFE, glyph) { name = Name, scale = 1f };
         asset.spriteCharacterTable.Add(character);
+        // the circle: centred on the chip's middle (0.22 of the chip height above the baseline)
+        var circleGlyph = new TMP_SpriteGlyph(1, new GlyphMetrics(Key, Key, 0f, h * 0.22f + Key / 2f, Key + 8f), new GlyphRect(arrowsWidth + Gap, (int)(circleY - Key / 2f), Key, Key), 1f, 0);
+        asset.spriteGlyphTable.Add(circleGlyph);
+        asset.spriteCharacterTable.Add(new TMP_SpriteCharacter(0xFFFE, circleGlyph) { name = "circle", scale = 1f });
         asset.faceInfo = new FaceInfo { pointSize = h / ChipHeight, scale = 1f, ascentLine = h * 0.72f, descentLine = -h * 0.28f, lineHeight = h, baseline = 0f };
         asset.UpdateLookupTables();
         return asset;

@@ -6,15 +6,15 @@ import selection
 
 
 def pool():
-    return selection.generate_pool("PSC_S1", selection_design="dense", selection_times=[30, 60, 90, 120, 150])[0]
+    return selection.generate_pool("PSC_S1", selection_design="dense", selection_times=[45, 90, 135, 180])[0]
 
 
 def test_the_pool_has_one_25_bush_grid_per_selection_on_one_lattice():
     sc = pool()
-    assert sc["n"] == 5 and sc["setSize"] == 25 and sc["layout"] == "grid" and sc["pickCount"] == 5
+    assert sc["n"] == 4 and sc["setSize"] == 25 and sc["layout"] == "grid" and sc["pickCount"] == 5
     pos = np.array(sc["treePos"]).reshape(-1, 2)
-    assert pos.shape == (125, 2)
-    for k in range(5):                                                                    # every set stands on the same lattice, in its own orientation
+    assert pos.shape == (100, 2)
+    for k in range(4):                                                                    # every set stands on the same lattice, in its own orientation
         lattice = pos[k * 25:(k + 1) * 25]
         assert np.allclose(lattice.mean(axis=0), [0.0, sc["bushDistance"]])
         assert sorted(map(tuple, np.round(lattice, 6))) == sorted(map(tuple, np.round(pos[:25], 6)))

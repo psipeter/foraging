@@ -38,12 +38,14 @@ public static class UiStyle
     // The colour of an emphasised phrase in the instruction texts (bold): teal, which is neither a colour of the interface (accent blue, "completed" green) nor of the fruit ramp,
     // so it says nothing about which feature pays. One colour for every phrase.
     public static readonly Color Emphasis = new Color(0.435f, 0.827f, 0.816f);
+    public static readonly Color PointsHighlight = new Color(1f, 0.85f, 0.2f);          // point values in a text (`==10 points==`): the yellow the score pill pulses in
 
     // Every [Key] in the text as a key chip, and every **phrase** in bold teal (the instruction texts mark what is essential that way).
     public static string Chips(string text)
     {
         string bold = System.Text.RegularExpressions.Regex.Replace(text, @"\*\*(.+?)\*\*", $"<b><color=#{ColorUtility.ToHtmlStringRGB(Emphasis)}>$1</color></b>");
-        return System.Text.RegularExpressions.Regex.Replace(bold, @"\[([^\]]+)\]", m => m.Groups[1].Value == "Arrows" ? ArrowGlyph.Tag + "<space=10>" : Chip(m.Groups[1].Value));
+        bold = System.Text.RegularExpressions.Regex.Replace(bold, @"==(.+?)==", $"<b><color=#{ColorUtility.ToHtmlStringRGB(PointsHighlight)}>$1</color></b>");          // a point value: ==10 points==
+        return System.Text.RegularExpressions.Regex.Replace(bold, @"\[([^\]]+)\]", m => m.Groups[1].Value == "Arrows" ? ArrowGlyph.Tag + "<space=10>" : m.Groups[1].Value == "Ring" ? ArrowGlyph.RingTag : Chip(m.Groups[1].Value));
     }
 
     private static TMP_FontAsset _font, _display, _bold;

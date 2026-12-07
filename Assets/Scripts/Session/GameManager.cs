@@ -196,7 +196,9 @@ public class GameManager : MonoBehaviour
         PointerLockGuard.PauseOnRelease = activeConfig.AllowPause;
         AwayCatchUp.Create(activeConfig, sunController, dataLogger, selection);          // none when the session allows the pause
 
-        TutorialHints.Create(activeConfig, dataLogger, sunController, sessionTimerUI);     // none unless the session has a hints file
+        PatchBoundary.Create(activeConfig, world, terrainManager, playerController, dataLogger);         // none unless the session boxes patches in
+        MemoryAid.Create(activeConfig, dataLogger);          // none unless the session has the memory aid
+        TutorialHints.Create(activeConfig, dataLogger, sunController, sessionTimerUI, harvestUI, world, playerController, harvestManager);     // none unless the session has a hints file
 
         FruitMaterialManager.SetSessionConfig(activeConfig);
         Music.Volume = activeConfig.MusicVolume;

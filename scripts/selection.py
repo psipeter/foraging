@@ -374,8 +374,8 @@ def dense_sets(params, count=None):
     (cells, index, s, ratio, inside, flip_shape, flip_color, ...). `selectionGridPreset` is no longer read."""
     import grid_schedule
     times = list(getattr(params, "selection_times", None) or [])
-    count = int(count or len(times) or 5)
-    plan_count = max(count, GRID_N)                                  # the planner is built for five selections: fewer (the tutorial's two) are the first grids of a five-selection plan
+    count = int(count or getattr(params, "selection_pool_sets", None) or len(times) or 5)
+    plan_count = count if times else max(count, GRID_N)              # a scheduled session plans exactly its selections (the zoom runs over all of them); the tutorial's (no schedule) are the first grids of a five-selection plan
     return grid_schedule.plan_session(params.session_name, plan_count)[:count]
 
 

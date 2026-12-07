@@ -41,7 +41,8 @@ public class ResumeReply
     public bool open_break_end_logged;      // the break's aborted end is already in the log (a second reload before it was played again): do not log another
     public int leavings;                    // the patch leavings counted so far (rank_leaving events): the selection schedule continues from it
     public bool leaving_due;                // the last leaving made a selection due that had not begun
-    public string[] hints_shown;            // the ids of the tutorial hints already shown in the session (not shown again)
+    public bool clock_started;              // a `clock_start` event was logged (SessionConfig.clockHeldAtStart: the untimed start is over; held_seconds then includes it)
+    public string[] hints_shown;           // the ids of the tutorial hints already shown in the session (not shown again)
     public int sets_played;                 // selection sets shown so far, counting the tries that were interrupted (the pool continues from sets_next, the scored ones)
     public float ranking_points;            // the points paid by the selection sets so far (0 in a practice session)
     public int ranking_pairs;               // the correct pairs of the selection sets so far: with the bonus per pair, what they were worth, which the end screen shows

@@ -75,6 +75,11 @@ def run_editor_builder(spec, attempts=4):
     raise RuntimeError(f"the Editor builder failed:\n{out.stdout}\n{out.stderr}")
 
 
+def hide_in_catalog(code):
+    out = subprocess.run(UNITY + ["eval", "--timeout", "60000", "--code", f'return ExperimentBuilder.Hide("{code}");'], capture_output=True, text=True)
+    print(out.stdout.strip() or out.stderr.strip())
+
+
 def write_texts(module):
     texts = module.texts() if hasattr(module, "texts") else {}
     folder = STREAMING_EXPERIMENTS / module.CODE
@@ -121,6 +126,8 @@ def main(argv=None):
         print(json.dumps(spec, indent=1))
         return 0
     run_editor_builder(spec)
+    if not getattr(module, "ENABLED", True):
+        hide_in_catalog(module.CODE)              # the builder registers every experiment it builds: a disabled one is taken out again (its assets and files stay)
     print("texts:", write_texts(module))
     if args.remove_stale:
         print("stale generated files removed:", remove_stale_files(module))

@@ -12,12 +12,12 @@ TITLE = "Foraging task"
 REQUIRES = ("TUT",)                 # the tutorial experiment (design/TUT.py) must be finished first
 TEMPLATE_SESSION = "FOR_S1"         # copied only when an instance has no asset yet (the lighting, camera and so on come from it)
 
-REWARD_STD = 0.6
+REWARD_STD = 0.5                    # the per-fruit reward noise of every built session (PI, 2026-12-04; it was 0.6): `tabled.instances_of` and `design/TUT.py` set it on the realised maps, whose stored noise is the 0.6 they were calibrated at
 REWARD_SCALE = 4.0                  # the best bush pays about this much, as in every built experiment
 VALUE_MAP = value_maps.wide_corner((1.0, 1.0), shape_share=0.5, base=0.7, scale=REWARD_SCALE, std=REWARD_STD)       # the additive rung: both features pay more when higher, both alike
 SECONDS = 180                    # 180 s (PI, 2026-11-17); the learner earns 1132 points at gain 1 on 40 worlds, the anchor 1125 (6.25 per second)
 FIRST_WORLD_SEED = 7001
-TILE_FIELDS = {"tilePlacement": "balanced", "tileSumTol": 1.0, "tileRadius": 45.0, "tileRampWidth": 14.0, "tileMoistureLevels": 4, "tileBushes": 9, "tileClusterRadius": 15.0, "tileClusterSpacing": 10.0}
+TILE_FIELDS = {"tilePlacement": "balanced", "tileSumTol": 1.0, "tileRadius": 45.0, "tileRampWidth": 14.0, "tileMoistureLevels": 4, "tileBushes": 7, "tileClusterRadius": 12.0, "tileClusterSpacing": 8.0}
 FEEDBACK_FIELDS = {"rewardFeedbackMax": REWARD_SCALE, "pitchSemitoneRange": 12.0}      # popup size and pick pitch rise with the points up to the session's maximum (here the map's peak); the pitch spans an octave from 440 Hz in every session
 CROSSHAIR_RING_DEG = 3.5            # the harvest ring the crosshair becomes on a bush (SessionConfig.crosshairRingSizeDeg)
 CROSSHAIR_RADIUS = 7.0              # the hidden hit circle of the crosshair (degrees; SessionConfig.crosshairRadius)
@@ -28,12 +28,17 @@ SELECTION_FIELDS = {"selectionEvery": 1, "selectionLeavings.Array.size": 0, "sel
 
 # The dense selection of the pilots (2026-11-25, DECISIONS "Dense 5x5 selection grid" and "Build of the dense selection"): a selection at 30, 60, 90, 120 and 150 s of the session clock (soft: it waits for a harvest bout to end, 10 s at most),
 # the best 5 of a 5x5 grid of bushes (on a wall in front of the player; the camera does not move) picked in 30 s, scored 0 to 100 (every selection pays, so up to 500 over a session). The grids are planned by `scripts/dense_grid.py` (preset balanced).
-SELECTION_TIMES = (30.0, 60.0, 90.0, 120.0, 150.0)
+SELECTION_TIMES = (45.0, 90.0, 135.0, 180.0)          # four selections, one every 45 s (PI, 2026-12-04); a session of 180 s or less plays the last one as the final selection at its end (design/tabled.py)
 DENSE_SELECTION_FIELDS = {"selectionDesign": "dense", "selectionTimes.Array.size": len(SELECTION_TIMES), **{f"selectionTimes.Array.data[{i}]": t for i, t in enumerate(SELECTION_TIMES)},
                         "selectionMaxWait": 10.0, "selectionSeconds": 30.0, "selectionMissedSeconds": 30.0, "selectionPoolSets": len(SELECTION_TIMES), "selectionPicks": 5, "selectionGridSpacing": 7.0, "selectionGridDistance": 28.0, "selectionStageTilt": 90.0, "selectionStageDrop": -5.1,
                         "selectionGridPreset": "balanced", "selectionTopKPoints": 100.0, "selectionPaid": "all",
                         "selectionPointsMode": "top_k", "selectionStageMargin": 5.5, "selectionText": SELECTION_TEXT, "selectionStyle": "minigame", "selectionCameraPitch": 40.0, "selectionCameraDistance": 46.0, "selectionCameraShift": 5.0, "selectionMarker": "ring", "selectionPickScale": 1.0, "selectionTileRadius": 40.0}
 
+
+# The main sessions' controls (PI, 2026-12-04; `SessionConfig.controlsToggle`): a small "[C] controls" pill at the lower left, the key shows the full bar and hides it, and the bar shows by itself for the first
+# 15 s of the session and of its first selection. No Escape (no pause is offered). The tutorial has its own always-on bar (design/TUT.py).
+CONTROLS_FIELDS = {"controlsReminder": "Mouse / Arrows: look. + / -: look sensitivity. W / S: walk. Space: hold to harvest", "controlsReminderSelection": "Mouse / Arrows: move cursor. Space / Click: select or unselect. Enter: confirm",
+                   "controlsToggle": True, "controlsAutoShowSeconds": 15.0}
 
 ALLOW_PAUSE = False        # PI, 2026-11-30: no pause is offered (no tutorial pause hint, no Escape in the controls reminder, a tutorial 30 s shorter); `SessionConfig.allowPause`
 

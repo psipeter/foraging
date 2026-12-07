@@ -59,6 +59,11 @@ public class Tree : MonoBehaviour
     private TextMeshPro _rankLabel;
     private Transform _rankCamera;
     private bool[] _collected;
+    private float _labelFullSizeDistance;                // the number above the crown keeps its on-screen size up to this distance and shrinks beyond it (0: always the same on screen; the selection's ranks)
+    private bool _aidShowing;                            // the memory aid takes this bush's spent look over (ShowMemoryAid)
+    private float _aidCanopyGray, _aidFruitGray;        // the memory aid's grey, kept when a selection break fades the bush to grey and back (SetGray)
+    private Vector3 _fruitLocalScale = Vector3.one;      // the fruit's scale on the canopy (the pop shrinks it to nothing; the memory aid puts it back)
+    public static event System.Action<Tree> OnSpent;     // a bush turned spent (all its fruit taken, also when a resume restores it): MemoryAid
 
     private List<GameObject> _fruits = new List<GameObject>();
 
@@ -276,6 +281,8 @@ public class Tree : MonoBehaviour
             radius / Mathf.Max(canopyScale.y, 0.0001f),
             radius / Mathf.Max(canopyScale.z, 0.0001f));
 
+        _fruitLocalScale = compensatedScale;
+
         // Deterministic distribution per tree.
         Color fruitColor = sessionConfig != null ? sessionConfig.FruitColor(attributes.color) : Color.Lerp(ColorLow, ColorHigh, attributes.color);
         System.Random rng = new System.Random(fruitSeed);
@@ -382,23 +389,8 @@ public class Tree : MonoBehaviour
     public void SetGray(float amount)
     {
         amount = Mathf.Clamp01(amount);
-        if (_canopyMaterial != null)
-        {
-            float luminance = 0.299f * _canopyCurrent.r + 0.587f * _canopyCurrent.g + 0.114f * _canopyCurrent.b;
-            _canopyMaterial.SetColor("_BaseColor", Color.Lerp(_canopyCurrent, new Color(luminance, luminance, luminance, _canopyCurrent.a), amount));
-            if (_canopyTexture == null && _canopyMaterial.HasProperty("_BaseMap"))
-            {
-                _canopyTexture = _canopyMaterial.GetTexture("_BaseMap");
-            }
-
-            int level = Mathf.RoundToInt(amount * (CanopyGrayscale.Levels - 1));
-            if (level != _grayLevel && _canopyTexture != null)
-            {
-                _grayLevel = level;
-                _canopyMaterial.SetTexture("_BaseMap", CanopyGrayscale.Texture(_canopyTexture, level));
-            }
-        }
-
+        ApplyCanopyGray(Mathf.Max(amount, _aidCanopyGray));
+        amount = Mathf.Max(amount, _aidFruitGray);
         if (_fruitRenderers == null)
         {
             _fruitRenderers = new Renderer[_fruits.Count];
@@ -420,6 +412,29 @@ public class Tree : MonoBehaviour
         }
     }
 
+    // The canopy's part of SetGray: its tint goes smoothly toward its luminance and its texture steps through desaturated copies (CanopyGrayscale).
+    private void ApplyCanopyGray(float amount)
+    {
+        if (_canopyMaterial == null)
+        {
+            return;
+        }
+
+        float luminance = 0.299f * _canopyCurrent.r + 0.587f * _canopyCurrent.g + 0.114f * _canopyCurrent.b;
+        _canopyMaterial.SetColor("_BaseColor", Color.Lerp(_canopyCurrent, new Color(luminance, luminance, luminance, _canopyCurrent.a), amount));
+        if (_canopyTexture == null && _canopyMaterial.HasProperty("_BaseMap"))
+        {
+            _canopyTexture = _canopyMaterial.GetTexture("_BaseMap");
+        }
+
+        int level = Mathf.RoundToInt(amount * (CanopyGrayscale.Levels - 1));
+        if (level != _grayLevel && _canopyTexture != null)
+        {
+            _grayLevel = level;
+            _canopyMaterial.SetTexture("_BaseMap", CanopyGrayscale.Texture(_canopyTexture, level));
+        }
+    }
+
     // Makes the desaturated canopy textures (once for every bush) ahead of the first SetGray.
     public void PrepareGray()
     {
@@ -433,7 +448,13 @@ public class Tree : MonoBehaviour
     // size reference harvestRingSizeDeg (the ring itself is the crosshair's). 0 removes it. A spent bush keeps its number.
     public void SetRank(int rank)
     {
-        if (rank <= 0)
+        SetLabel(rank > 0 ? rank.ToString() : null);
+    }
+
+    // The same white number above the crown with any text (null or empty removes it): the rank of a selection, or the total a spent bush paid (MemoryAid).
+    public void SetLabel(string text)
+    {
+        if (string.IsNullOrEmpty(text))
         {
             if (_rankLabel != null)
             {
@@ -458,7 +479,7 @@ public class Tree : MonoBehaviour
             _rankLabel.rectTransform.sizeDelta = new Vector2(10f, 4f);
         }
 
-        _rankLabel.text = rank.ToString();
+        _rankLabel.text = text;
         _rankLabel.gameObject.SetActive(true);
         _rankCamera = Camera.main != null ? Camera.main.transform : null;
         PlaceRank();
@@ -487,7 +508,8 @@ public class Tree : MonoBehaviour
         }
 
         float degrees = sessionConfig.HarvestRingSizeDeg;
-        float size = 2f * dist * Mathf.Tan(degrees * 0.5f * Mathf.Deg2Rad);
+        float sizeDistance = _labelFullSizeDistance > 0f ? Mathf.Min(dist, _labelFullSizeDistance) : dist;       // beyond the cap the number keeps its world size, so it shrinks on screen
+        float size = 2f * sizeDistance * Mathf.Tan(degrees * 0.5f * Mathf.Deg2Rad);
         Transform label = _rankLabel.transform;
         label.position = crown + Vector3.up * (0.4f + size * (0.5f + sessionConfig.SelectionMarkerLift));
         label.rotation = _rankCamera.rotation;
@@ -505,7 +527,151 @@ public class Tree : MonoBehaviour
 
         _spent = true;
         isHarvested = true;
-        StartCoroutine(EaseToSpent());
+        OnSpent?.Invoke(this);                  // (a listener may take the spent look over: ShowMemoryAid)
+        if (!_aidShowing)
+        {
+            StartCoroutine(EaseToSpent());
+        }
+    }
+
+    // The memory aid of the tutorial's first tiles (MemoryAid): a fully harvested bush shows what it was like before, on its shrunk, darkened canopy: every fruit it had reappears (in its own colour,
+    // smaller with the canopy) and a white number above it says what the whole bush paid. Visual only: the bush stays spent, nothing on it can be harvested.
+    public void ShowMemoryAid(int totalPoints)
+    {
+        _aidShowing = true;                     // the bush goes straight from fully harvested to the aid's look: MarkSpent does not ease it to the plain spent look first
+        StartCoroutine(RunMemoryAid(totalPoints));
+    }
+
+    private const float MemoryAidFadeSeconds = 0.25f;
+
+    // As the last fruit's pop ends, the bush goes straight to the aid's look (no stop at the plain spent look): the spent shrink and tint, and the fruit, the canopy's grey and opacity and the number fading in over MemoryAidFadeSeconds. The fruit are "ghosts": they stay on a
+    // material of their own with alpha blending (the shared fruit material is opaque), at SessionConfig.memoryAidFruitAlpha opacity and memoryAidFruitGray toward grey. The canopy goes the same way
+    // (memoryAidCanopyAlpha, memoryAidCanopyGray) so the bush and its fruit feel like one thing: it is moved onto a copy of Resources/Materials/CanopyGhost, a transparent URP Lit material
+    // (its shader keyword is in the build only because a material in Resources uses it).
+    private System.Collections.IEnumerator RunMemoryAid(int totalPoints)
+    {
+        float pop = sessionConfig != null ? sessionConfig.FruitPopDuration : 0f;
+        yield return new WaitForSeconds(pop + 0.05f);          // the last fruit's pop is over (it would hide a returned fruit)
+        StartCoroutine(EaseToSpent());                          // the spent shrink and tint run beside the aid's fade: one move from fully harvested to the aid's look
+
+        Material shared = null;
+        for (int i = 0; i < _fruits.Count && shared == null; i++)
+        {
+            Renderer r = _fruits[i] != null ? _fruits[i].GetComponent<Renderer>() : null;
+            shared = r != null ? r.sharedMaterial : null;
+        }
+
+        Material fade = shared != null ? new Material(shared) : null;
+        Color fruitColor = fade != null ? fade.GetColor("_Color") : Color.white;
+        float fruitAlpha = sessionConfig != null ? sessionConfig.MemoryAidFruitAlpha : 0.7f;
+        float fruitGray = sessionConfig != null ? sessionConfig.MemoryAidFruitGray : 0.4f;
+        float canopyAlpha = sessionConfig != null ? sessionConfig.MemoryAidCanopyAlpha : 0.8f;
+        float canopyGray = sessionConfig != null ? sessionConfig.MemoryAidCanopyGray : 0.4f;
+        if (fade != null)
+        {
+            fade.SetFloat("_Gray", fruitGray);
+            fade.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;      // drawn after the opaque things, so what is behind a translucent fruit is there to blend with
+            fade.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            fade.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            fade.SetColor("_Color", new Color(fruitColor.r, fruitColor.g, fruitColor.b, 0f));
+        }
+
+        MakeCanopyTransparent();
+        PrepareGray();
+        _aidFruitGray = fruitGray;
+        for (int i = 0; i < _fruits.Count; i++)
+        {
+            if (_fruits[i] == null)
+            {
+                continue;
+            }
+
+            _fruits[i].transform.localScale = _fruitLocalScale;
+            Renderer r = _fruits[i].GetComponent<Renderer>();
+            if (r != null && fade != null)
+            {
+                r.sharedMaterial = fade;
+            }
+
+            _fruits[i].SetActive(true);
+        }
+
+        _labelFullSizeDistance = sessionConfig != null ? sessionConfig.MemoryAidLabelFullSizeDistance : 0f;
+        SetLabel(totalPoints.ToString());
+        float elapsed = 0f;
+        while (elapsed < MemoryAidFadeSeconds)
+        {
+            elapsed += Time.deltaTime;
+            float a = Mathf.Clamp01(elapsed / MemoryAidFadeSeconds);
+            if (fade != null)
+            {
+                fade.SetColor("_Color", new Color(fruitColor.r, fruitColor.g, fruitColor.b, a * fruitAlpha));
+            }
+
+            SetCanopyAid(a, canopyAlpha, canopyGray);
+            SetLabelAlpha(a);
+            yield return null;
+        }
+
+        if (fade != null)
+        {
+            fade.SetColor("_Color", new Color(fruitColor.r, fruitColor.g, fruitColor.b, fruitAlpha));
+        }
+
+        SetCanopyAid(1f, canopyAlpha, canopyGray);
+        SetLabelAlpha(1f);
+    }
+
+    // The canopy's material becomes a copy of the transparent CanopyGhost (keeping every property the bush's own has: texture, tint, smoothness and so on).
+    private void MakeCanopyTransparent()
+    {
+        Material ghost = Resources.Load<Material>("Materials/CanopyGhost");
+        if (ghost == null || _canopyMaterial == null || _canopyRenderer == null)
+        {
+            return;
+        }
+
+        var instance = new Material(ghost);
+        Shader shader = instance.shader;
+        for (int i = 0; i < shader.GetPropertyCount(); i++)
+        {
+            string name = shader.GetPropertyName(i);
+            if (name == "_Surface" || name == "_Blend" || name == "_SrcBlend" || name == "_DstBlend" || name == "_SrcBlendAlpha" || name == "_DstBlendAlpha" || name == "_ZWrite" || !_canopyMaterial.HasProperty(name))
+            {
+                continue;
+            }
+
+            switch (shader.GetPropertyType(i))
+            {
+                case UnityEngine.Rendering.ShaderPropertyType.Color: instance.SetColor(name, _canopyMaterial.GetColor(name)); break;
+                case UnityEngine.Rendering.ShaderPropertyType.Vector: instance.SetVector(name, _canopyMaterial.GetVector(name)); break;
+                case UnityEngine.Rendering.ShaderPropertyType.Float:
+                case UnityEngine.Rendering.ShaderPropertyType.Range: instance.SetFloat(name, _canopyMaterial.GetFloat(name)); break;
+                case UnityEngine.Rendering.ShaderPropertyType.Texture: instance.SetTexture(name, _canopyMaterial.GetTexture(name)); break;
+            }
+        }
+
+        Material old = _canopyMaterial;
+        _canopyMaterial = instance;
+        _canopyRenderer.material = instance;
+        Discard(old);
+    }
+
+    // `blend` 0 to 1: the canopy's opacity goes from solid to `alpha` and its grey from none to `gray` (kept through a selection break's own grey: SetGray).
+    private void SetCanopyAid(float blend, float alpha, float gray)
+    {
+        _canopyCurrent.a = Mathf.Lerp(1f, alpha, blend);
+        _aidCanopyGray = gray * blend;
+        ApplyCanopyGray(_aidCanopyGray);
+    }
+
+    private void SetLabelAlpha(float alpha)
+    {
+        if (_rankLabel != null)
+        {
+            _rankLabel.alpha = alpha;
+            _rankLabel.outlineColor = new Color(0f, 0f, 0f, alpha);
+        }
     }
 
     private System.Collections.IEnumerator EaseToSpent()
@@ -528,8 +694,10 @@ public class Tree : MonoBehaviour
             canopyTransform.localScale = Vector3.Lerp(startScale, endScale, t);
             if (_canopyMaterial != null)
             {
+                float alpha = _canopyCurrent.a;
                 _canopyCurrent = Color.Lerp(_canopyBaseColor, endColor, t);
-                _canopyMaterial.SetColor("_BaseColor", _canopyCurrent);
+                _canopyCurrent.a = alpha;                          // (the memory aid fades the canopy's opacity beside this)
+                ApplyCanopyGray(_aidCanopyGray);                    // the tint, with the aid's grey on it
             }
 
             if (blocker != null)

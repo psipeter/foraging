@@ -11,6 +11,9 @@ import factors
 import value_maps
 from design import Instance
 from design import FOR
+from design.common import score_bar_fields
+
+SELECTION_LAST_SECONDS = 10.0          # SessionConfig.selectionLastSeconds: no scheduled selection starts in the last seconds
 
 
 def realized(code):
@@ -30,13 +33,15 @@ def instances_of(code, data=None, mirrors=None):
             continue
         n = len([i for i in out if i.name.split("_")[1].startswith("S")]) + 1
         m, s = c["map"], c["settings"]
-        base = value_maps.ValueMap(tuple(value_maps.Bump(**b) for b in m["bumps"]), m["noise"], m["equaliser"])
+        base = value_maps.ValueMap(tuple(value_maps.Bump(**b) for b in m["bumps"]), {**m["noise"], "sd": FOR.REWARD_STD}, m["equaliser"])          # the noise of the build (FOR.REWARD_STD), not the one the cell was realised at
+        duration = float(c.get("duration", FOR.SECONDS))
+        times = [t for t in FOR.SELECTION_TIMES if t <= duration - SELECTION_LAST_SECONDS]
+        schedule = {"selectionTimes.Array.size": len(times), **{f"selectionTimes.Array.data[{i}]": t for i, t in enumerate(times)}, "selectionFinal": len(times) < len(FOR.SELECTION_TIMES)}          # the last selection is the final one, at the clock's 0, when no time is left for it
         for kind, valuemap in (("S", base), ("M", base.transposed())) if mirrors else (("S", base),):
             fields = FOR._fields({"tileRadius": s["tile_radius"]}, c["world_seed"], valuemap)
             session_fields = {"sessionDuration": float(c.get("duration", FOR.SECONDS)), "instructionsFile": f"Experiments/{code}/instructions_S{n}.txt", "isPractice": False, "crosshairRadius": FOR.CROSSHAIR_RADIUS,
-                              "crosshairRingSizeDeg": FOR.CROSSHAIR_RING_DEG, **FOR.FEEDBACK_FIELDS, "rewardFeedbackMax": float(c["feedback_max"]), **FOR.SELECTION_FIELDS, **FOR.DENSE_SELECTION_FIELDS}
+                              "crosshairRingSizeDeg": FOR.CROSSHAIR_RING_DEG, **FOR.FEEDBACK_FIELDS, "rewardFeedbackMax": float(c["feedback_max"]), **FOR.SELECTION_FIELDS, **{k: v for k, v in FOR.DENSE_SELECTION_FIELDS.items() if not k.startswith("selectionTimes")}, **schedule, **FOR.CONTROLS_FIELDS, **score_bar_fields(f"{code}_{kind}{n}")}
             design = {"experiment": code, "index": n, "cell": c["id"], "knobs": c["knobs"], "nuisance_draw": c["draw"], "world_seed": c["world_seed"], "calibrator": c["calibrator"], "transposed": kind == "M",
-                      "anchor": {"agent": factors.ANCHOR_AGENT, "rate": factors.ANCHOR_RATE, "points": c.get("anchor_points", factors.anchor_points(120.0)), "duration": c.get("duration", FOR.SECONDS), "check_points": {a: round(v[0]) for a, v in c["achieved"]["points"].items()}},
                       **valuemap.describe()}
             out.append(Instance(f"{code}_{kind}{n}", fields, session_fields, design))
     return out

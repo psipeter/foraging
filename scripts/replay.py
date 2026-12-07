@@ -290,6 +290,8 @@ def replay_harvests(log):
     exhausted = np.zeros(n, dtype=bool)
     out = []
     target, timer, in_cone, total = -1, 0.0, True, 0.0
+    resets = sorted(e["t"] for e in ev if e["type"] == "score_reset")          # the tutorial's timed lesson sets the score back to 0 (the hint's dismissal): the totals after it count from 0
+    next_reset = 0
     t_prev = 0.0
     held_prev = False
     resumes = sorted((e for e in ev if e["type"] == "session_resume"), key=lambda e: e["t"])
@@ -315,6 +317,7 @@ def replay_harvests(log):
             partial[:] = 0.0
             taken[:] = 0
             total = 0.0
+            next_reset = sum(1 for r in resets if r <= at + 1e-9)
             for e in ev:
                 if e["type"] == "fruit" and e["t"] <= at + 1e-9 and e["tree_id"] < n0:
                     taken[e["tree_id"]] += 1
@@ -384,6 +387,9 @@ def replay_harvests(log):
                     k = int(taken[target])
                     reward = float(b.fruit_reward[target, k])
                     taken[target] += 1
+                    while next_reset < len(resets) and resets[next_reset] <= t + 1e-9:
+                        total = 0.0
+                        next_reset += 1
                     total += reward
                     out.append({"type": "fruit", "t": t, "tree_id": int(ids[target]), "k": k, "reward": reward, "running_total": total})
                     if taken[target] >= n_fruits:

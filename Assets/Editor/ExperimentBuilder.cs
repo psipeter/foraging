@@ -156,6 +156,35 @@ public static class ExperimentBuilder
         }
     }
 
+    // Takes an experiment out of the catalog (a design with `ENABLED = False`, `build_experiment.py`): its assets and files stay, but the menu and the release no longer offer it. Returns a line saying what it did.
+    public static string Hide(string code)
+    {
+        ExperimentCatalog catalog = Resources.Load<ExperimentCatalog>("ExperimentCatalog");
+        if (catalog == null)
+        {
+            throw new InvalidOperationException("ExperimentBuilder: Resources/ExperimentCatalog.asset not found.");
+        }
+
+        var serialized = new SerializedObject(catalog);
+        SerializedProperty list = serialized.FindProperty("experiments");
+        int removed = 0;
+        for (int i = list.arraySize - 1; i >= 0; i--)
+        {
+            var experiment = list.GetArrayElementAtIndex(i).objectReferenceValue as ExperimentConfig;
+            if (experiment != null && experiment.Code == code)
+            {
+                list.GetArrayElementAtIndex(i).objectReferenceValue = null;      // (an element holding a reference is first emptied, else the delete only empties it)
+                list.DeleteArrayElementAtIndex(i);
+                removed++;
+            }
+        }
+
+        serialized.ApplyModifiedPropertiesWithoutUndo();
+        EditorUtility.SetDirty(catalog);
+        AssetDatabase.SaveAssets();
+        return $"{code}: {(removed > 0 ? "taken out of" : "not in")} the catalog";
+    }
+
     private static bool Register(ExperimentConfig experiment)
     {
         ExperimentCatalog catalog = Resources.Load<ExperimentCatalog>("ExperimentCatalog");

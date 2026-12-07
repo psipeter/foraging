@@ -15,6 +15,10 @@ public class InstructionsPanel : MonoBehaviour
     public DataLogger dataLogger;           // set by GameManager: the screens shown are logged (`instructions_shown` / `instructions_dismissed`)
 
     private InstructionsScreen _screen;
+    private HintPill _reminder;
+    private bool _reminderForSelection;
+
+    public static event System.Action OnDismissed;          // the session's instruction page was dismissed (TutorialHints' `start` trigger)
 
     private const int ReminderSortingOrder = 50;             // above the HUD, below every popup
     private const float FirstScreenDelay = 1f;          // seconds the world is shown, the game held, before a session's instruction screen appears
@@ -85,7 +89,130 @@ public class InstructionsPanel : MonoBehaviour
             return;
         }
 
-        HintPill.Create(UiStyle.Canvas("ControlsReminder", null, ReminderSortingOrder).transform, "ControlsReminder", 44f, 0.5f).Show(FormatControls(sessionConfig.ControlsReminder, sessionConfig.AllowPause));
+        Transform canvas = UiStyle.Canvas("ControlsReminder", null, ReminderSortingOrder).transform;
+        _reminder = HintPill.Create(canvas, "ControlsReminder", 44f, 0.5f);
+        if (sessionConfig.ControlsToggle)
+        {
+            // the main sessions: a small pill at the lower left, the full bar by key and for the first seconds of the session and of each selection
+            _collapsed = HintPill.Create(canvas, "ControlsCollapsed", 44f, 0.5f).AtLowerLeft(44f);
+            _controlsOpen = true;
+            SetAutoShow(true, "auto");
+            RefreshControlsPill();
+            return;
+        }
+
+        _reminder.Show(FormatControls(sessionConfig.ControlsReminder, sessionConfig.AllowPause));
+    }
+
+    private HintPill _collapsed;
+    private bool _controlsOpen, _autoShowing, _wasSelection;
+    private static bool _selectionBarDismissed;          // static: it outlives the scene reload between sessions (a participant who hid the selection bar keeps it hidden)
+    private float _autoShowLeft;
+
+    // The text of the full bar for the phase (foraging or selection), with the key that hides it as its last item.
+    private string FullControlsText()
+    {
+        string phase = SelectionBreak.Active && !string.IsNullOrEmpty(sessionConfig.ControlsReminderSelection) ? sessionConfig.ControlsReminderSelection : sessionConfig.ControlsReminder;
+        return FormatControls(phase + ". C: hide controls", sessionConfig.AllowPause);
+    }
+
+    private void RefreshControlsPill()
+    {
+        if (_controlsOpen)
+        {
+            _collapsed.Hide();
+            _reminder.Show(FullControlsText());
+        }
+        else
+        {
+            _reminder.Hide();
+            _collapsed.Show(FormatControls("C: controls", true));
+        }
+    }
+
+    private void SetAutoShow(bool on, string source)
+    {
+        _autoShowing = on;
+        _autoShowLeft = on ? sessionConfig.ControlsAutoShowSeconds : 0f;
+        if (on)
+        {
+            _controlsOpen = true;
+            dataLogger?.LogEvent("controls_shown", payload: Json.Obj(("source", source), ("selection", SelectionBreak.Active)));
+        }
+    }
+
+    // The main sessions' controls pill (controlsToggle): the key flips it; the full bar shows by itself for a few seconds of play at the start of the session and of each selection (hidden again when a selection ends).
+    private void TickControlsPill()
+    {
+        if (_collapsed == null)
+        {
+            return;
+        }
+
+        bool changed = false;
+        if (SelectionBreak.Active != _wasSelection)
+        {
+            // every selection opens with the full bar for a few seconds; back in foraging the bar is hidden (it was shown at the start of the session)
+            _wasSelection = SelectionBreak.Active;
+            if (_wasSelection)
+            {
+                if (!_selectionBarDismissed)          // a participant who hid the bar in a selection does not get it again in the next ones
+                {
+                    SetAutoShow(true, "auto");
+                }
+            }
+            else if (_controlsOpen)
+            {
+                _autoShowing = false;
+                _controlsOpen = false;
+                dataLogger?.LogEvent("controls_hidden", payload: Json.Obj(("source", "auto"), ("selection", false)));
+            }
+
+            changed = true;
+        }
+
+        if (_autoShowing && Time.timeScale > 0f)
+        {
+            _autoShowLeft -= Time.deltaTime;
+            if (_autoShowLeft <= 0f)
+            {
+                _autoShowing = false;
+                _controlsOpen = false;
+                dataLogger?.LogEvent("controls_hidden", payload: Json.Obj(("source", "auto"), ("selection", SelectionBreak.Active)));
+                changed = true;
+            }
+        }
+
+        if (Keyboard.current != null && Keyboard.current.cKey.wasPressedThisFrame && Time.timeScale > 0f && !PointerLockGuard.InputBlocked)
+        {
+            _autoShowing = false;
+            _controlsOpen = !_controlsOpen;
+            if (SelectionBreak.Active && !_controlsOpen)
+            {
+                _selectionBarDismissed = true;
+            }
+
+            dataLogger?.LogEvent(_controlsOpen ? "controls_shown" : "controls_hidden", payload: Json.Obj(("source", "key"), ("selection", SelectionBreak.Active)));
+            changed = true;
+        }
+
+        if (changed || SelectionBreak.Active != _reminderForSelection)
+        {
+            _reminderForSelection = SelectionBreak.Active;
+            RefreshControlsPill();
+        }
+    }
+
+    // During a selection the reminder lists the selection's controls (SessionConfig.controlsReminderSelection, when the session sets one) and goes back to the foraging controls after.
+    private void ShowReminderForPhase()
+    {
+        if (_reminder == null || _collapsed != null || string.IsNullOrEmpty(sessionConfig.ControlsReminderSelection) || SelectionBreak.Active == _reminderForSelection)
+        {
+            return;
+        }
+
+        _reminderForSelection = SelectionBreak.Active;
+        _reminder.Show(FormatControls(_reminderForSelection ? sessionConfig.ControlsReminderSelection : sessionConfig.ControlsReminder, sessionConfig.AllowPause));
     }
 
     // "Mouse: look. W / S: walk." -> "[Mouse] look      [W / S] walk": each "Key: action" pair with the key as a chip, pairs spaced apart.
@@ -110,6 +237,12 @@ public class InstructionsPanel : MonoBehaviour
 
     private void Update()
     {
+        if (sessionConfig != null)
+        {
+            ShowReminderForPhase();
+            TickControlsPill();
+        }
+
         if (_screen == null || !_screen.Visible || Keyboard.current == null || PointerLockGuard.InputBlocked)   // not while the "Paused" screen covers it
         {
             return;
@@ -122,6 +255,7 @@ public class InstructionsPanel : MonoBehaviour
             _screen.Hide();
             PauseGate.Instructions = false;
             dataLogger?.LogEvent("instructions_dismissed");
+            OnDismissed?.Invoke();
         }
     }
 }

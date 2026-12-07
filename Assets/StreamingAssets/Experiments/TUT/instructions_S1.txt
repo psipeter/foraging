@@ -1,8 +1,10 @@
-Controls
+Welcome
 
-In this study, you gather **points** by harvesting fruit from bushes
-Use the [Mouse] or [Arrows] to look around
-Use [W] and [S] to move
-Walk up to a bush and hold [Space] to harvest it
+Welcome to the Orchard! This world is filled with fruit bushes.
 
-Press [Enter] to begin
+Your **goal** is to gather **points** by harvesting fruit.
+In the main study, the more points you gather, the more ==money== you earn.
+
+Using the **controls** (below), walk up to a bush and harvest it.
+
+Press [Enter] to continue

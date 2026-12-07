@@ -15,6 +15,25 @@ public class SessionConfig : ScriptableObject
     [Tooltip("Hold the sun still at solar noon.")]
     [SerializeField] private bool freezeSun;
 
+    [Tooltip("The session starts untimed (the tutorial): the session clock is held at 0 and its display hidden, so the sun stays at its start, until a hint marked '!start_clock' in the hints file is shown (it reveals the clock) and dismissed (the clock starts and `clock_start` is logged). sessionDuration is then the timed part only.")]
+    [SerializeField] private bool clockHeldAtStart;
+
+    [Tooltip("The tutorial's walls (World/PatchBoundary.cs): how many patches are boxed in. From the first harvest in a patch the player is held inside its hexagonal tile by translucent walls until every bush of it is spent; 0 = none.")]
+    [SerializeField] private int patchWalls = 0;
+
+    [Tooltip("The tutorial's memory aid (UI/MemoryAid.cs): every fully harvested bush in the world shows its fruit again on its shrunk canopy and a white number with the total it paid. Takes the memory out of learning while it is on.")]
+    [SerializeField] private bool memoryAid;
+    [Tooltip("The memory aid's returned fruit are drawn at this opacity (1 = solid) so the bush reads as spent, with the fruit as a reminder of what it was.")]
+    [Range(0f, 1f)] [SerializeField] private float memoryAidFruitAlpha = 0.5f;
+    [Tooltip("The memory aid's returned fruit are faded this far toward grey (0 = their own colour, 1 = grayscale).")]
+    [Range(0f, 1f)] [SerializeField] private float memoryAidFruitGray = 0.5f;
+    [Tooltip("The spent canopy of a bush with the memory aid is drawn at this opacity (1 = solid), so the bush and its returned fruit feel like one thing.")]
+    [Range(0f, 1f)] [SerializeField] private float memoryAidCanopyAlpha = 0.8f;
+    [Tooltip("The spent canopy of a bush with the memory aid is faded this far toward grey (0 = its own colour, 1 = grayscale).")]
+    [Range(0f, 1f)] [SerializeField] private float memoryAidCanopyGray = 0.4f;
+    [Tooltip("The memory aid's white number keeps its on-screen size (harvestRingSizeDeg) for a bush up to this far away (world units) and shrinks in proportion to the distance beyond it, so far-off bushes do not carry giant numbers. 0 = the same on-screen size at any distance.")]
+    [SerializeField] private float memoryAidLabelFullSizeDistance = 15f;
+
     [Header("Selection (a set of bushes played in place after patch switches, on the terrain the player stands on; the set file is read from scripts/selection.py pool)")]
     [Tooltip("A selection is due after this many patch switches (a settled crossing into another tile); 0 = no selections.")]
     [FormerlySerializedAs("rankingEvery")] [SerializeField] private int selectionEvery = 0;
@@ -24,6 +43,12 @@ public class SessionConfig : ScriptableObject
     [FormerlySerializedAs("rankingSets")] [SerializeField] private int selectionSets = 1;
     [Tooltip("Seconds of the countdown of one selection set (the main clock is frozen meanwhile).")]
     [FormerlySerializedAs("rankingSeconds")] [SerializeField] private float selectionSeconds = 20f;
+    [Tooltip("A final selection when the session clock reaches 0, just before the end screen (the session ends when it is over). With the selection's scheduled or leaving-based ones, so it is the next number; its own seconds are selectionSeconds unless selectionUntimedBreaks covers it.")]
+    [SerializeField] private bool selectionFinal = false;
+    [Tooltip("The selection score the end screen shows is the final selection's alone (with selectionFinal): the earlier selections still log their own scores and points but add nothing to the session's selection points.")]
+    [SerializeField] private bool selectionScoreFinalOnly = false;
+    [Tooltip("The first this many selections have no time limit and show no countdown (the tutorial's first selection): the participant picks and confirms at their own pace. 0 = all selections are timed.")]
+    [SerializeField] private int selectionUntimedBreaks = 0;
     [Tooltip("The fewest seconds of foraging between the end of one selection and a patch switch that counts toward the next (a switch inside this time is ignored; 0 in FOR and TUT: the harvest rule alone spaces the selections).")]
     [FormerlySerializedAs("rankingCooldown")] [SerializeField] private float selectionCooldown = 10f;
     [Tooltip("A crossing into another tile counts as a patch switch once the player is this many units past the edge between the tiles (0 = at the edge itself, so the selection starts as early as possible and the arc is farthest from the next cluster).")]
@@ -158,14 +183,26 @@ public class SessionConfig : ScriptableObject
     [SerializeField] private string scoreCaptionForaging = "";
     [SerializeField] private string scoreCaptionSelection = "";
     [SerializeField] private string scoreNote = "";
+    [Tooltip("The end screen's score bar (the tutorial's timed lesson): benchmark scores drawn as labelled arrows under a bar filled to the participant's foraging points (UI/ScoreScreen.cs). Empty = no bar. The marks and labels go together by index.")]
+    [SerializeField] private float[] scoreBarMarks = new float[0];
+    [Tooltip("A money equivalent shown under the end screen's combined score: this many dollars per 100 points (0 = none). A placeholder until the score-to-pay conversion is decided; a practice session pays nothing whatever it shows.")]
+    [SerializeField] private float scoreMoneyPer100Points = 0f;
+    [Tooltip("A line of text under the score bar (empty = none, its space is still kept): a hint on the performance. Not filled in yet.")]
+    [SerializeField] private string scoreHint = "";
+    [Tooltip("The labels of scoreBarMarks, one each.")]
+    [SerializeField] private string[] scoreBarLabels = new string[0];
     [Tooltip("true: releasing the mouse (Escape) pauses the game behind \"click to continue\" (the clock stops) and the tutorial offers the pause. false (the default): nothing is offered; releasing the mouse shows a warning screen while the game and the clock keep running, and a tab left for more than awayThresholdSeconds is caught up on return (AwayCatchUp).")]
     [SerializeField] private bool allowPause = false;
     [Tooltip("A gap this long (seconds) between two frames while the game runs, with allowPause off, is time the participant was away (a hidden tab): on their return click the session clock is fast-forwarded by it.")]
     [SerializeField] private float awayThresholdSeconds = 5f;
     [Tooltip("Optional text kept on screen during the session (empty = none).")]
     [SerializeField] private string controlsReminder = "";
-    [Tooltip("Opacity (0-1) of the controls reminder.")]
-    [SerializeField] [Range(0f, 1f)] private float controlsReminderOpacity = 0.35f;
+    [Tooltip("The main sessions' controls: instead of the always-on bar, a small '[C] controls' pill at the lower left; the key shows the full bar (with '[C] hide controls' on it) and hides it again. The bar also shows by itself for controlsAutoShowSeconds at the start of the session and of its first selection. Needs controlsReminder (and controlsReminderSelection for the selection).")]
+    [SerializeField] private bool controlsToggle = false;
+    [Tooltip("Seconds the full controls bar shows by itself (controlsToggle) at the start of the session and of its first selection, counted while the game runs.")]
+    [SerializeField] private float controlsAutoShowSeconds = 15f;
+    [Tooltip("The controls reminder shown instead of controlsReminder while a selection runs (the same 'Key: action' format; empty = the reminder stays as it is).")]
+    [SerializeField] private string controlsReminderSelection = "";
 
     [Header("Reward")]
     [SerializeField] private RewardFunction rewardFunction = new RewardFunction();
@@ -450,10 +487,21 @@ public class SessionConfig : ScriptableObject
     public bool IsPractice => isPractice;
     public string ExperimentCode => name.Split('_')[0];
     public bool FreezeSun => freezeSun;
+    public bool ClockHeldAtStart => clockHeldAtStart;
+    public int PatchWalls => patchWalls;
+    public bool MemoryAid => memoryAid;
+    public float MemoryAidFruitAlpha => memoryAidFruitAlpha;
+    public float MemoryAidFruitGray => memoryAidFruitGray;
+    public float MemoryAidCanopyAlpha => memoryAidCanopyAlpha;
+    public float MemoryAidCanopyGray => memoryAidCanopyGray;
+    public float MemoryAidLabelFullSizeDistance => memoryAidLabelFullSizeDistance;
     public int SelectionEvery => selectionEvery;
     public int[] SelectionLeavings => selectionLeavings ?? new int[0];
     public int SelectionSets => selectionSets;
     public float SelectionSeconds => selectionSeconds;
+    public int SelectionUntimedBreaks => selectionUntimedBreaks;
+    public bool SelectionFinal => selectionFinal;
+    public bool SelectionScoreFinalOnly => selectionScoreFinalOnly;
     public float SelectionCooldown => selectionCooldown;
     public float SelectionSettleDepth => selectionSettleDepth;
     public int SelectionPoolSets => selectionPoolSets;
@@ -519,6 +567,10 @@ public class SessionConfig : ScriptableObject
     public string ScoreCaptionForaging => scoreCaptionForaging;
     public string ScoreCaptionSelection => scoreCaptionSelection;
     public string ScoreNote => scoreNote;
+    public float ScoreMoneyPer100Points => scoreMoneyPer100Points;
+    public string ScoreHint => scoreHint;
+    public float[] ScoreBarMarks => scoreBarMarks ?? new float[0];
+    public string[] ScoreBarLabels => scoreBarLabels ?? new string[0];
 
     // A copy for a reduced run (RunModes.Short; never the asset itself, which would be saved into the file): a session lasts `factor` of its length.
     // The copy keeps the asset's name, which names the world file.
@@ -531,9 +583,11 @@ public class SessionConfig : ScriptableObject
     }
     public string InstructionsFile => instructionsFile;
     public string ControlsReminder => controlsReminder;
+    public string ControlsReminderSelection => controlsReminderSelection;
+    public bool ControlsToggle => controlsToggle;
+    public float ControlsAutoShowSeconds => controlsAutoShowSeconds;
     public bool AllowPause => allowPause;
     public float AwayThresholdSeconds => awayThresholdSeconds;
-    public float ControlsReminderOpacity => controlsReminderOpacity;
     public float RewardFeedbackMax => rewardFeedbackMax;
     public float RewardSizeScaling => rewardSizeScaling;
     public float PopupScale => popupScale;

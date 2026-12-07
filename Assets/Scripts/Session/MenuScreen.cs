@@ -18,7 +18,7 @@ public class MenuScreen : MonoBehaviour
         public string Code;
         public string Title;
         public string Detail;      // the length column: "3 sessions" over "~15 minutes", the progress, or "Completed"
-        public string Payment = "-";   // the payment column: "$a to finish +" over "$b per 100 points", "-" when the experiment states none
+        public string Payment = "-";   // the payment column: "$a fixed" and/or "$b per 100 points", "-" when the experiment states none
         public string Action;      // the button's caption
         public bool Enabled;
         public string Requires;    // the titles of the experiments to finish first, "-" for none
@@ -75,7 +75,7 @@ public class MenuScreen : MonoBehaviour
         return config != null ? $"{count}\n~{MinutesOf(config, RunModes.Apply(config.SessionsFor(StudyGroup.Current()))):F0} minutes" : count;
     }
 
-    // "$a to finish +" over "$b per 100 points", from the experiment's payment fields; "-" when it states neither amount.
+    // The payment column, from the experiment's payment fields: "$a fixed" (what completing it pays), "$b per 100 points" (the bonus), both on two lines when it has both; "-" when it states neither.
     private static string PaymentText(ExperimentConfig config)
     {
         if (config == null || (config.PaymentFinish <= 0f && config.PaymentBonus <= 0f))
@@ -83,8 +83,9 @@ public class MenuScreen : MonoBehaviour
             return "-";
         }
 
-        string finish = $"${config.PaymentFinish:F2} to finish";
-        return config.PaymentBonus <= 0f ? finish : $"{finish} +\n${config.PaymentBonus:F2} per {config.PaymentBonusPoints:F0} points";
+        string fixedPay = config.PaymentFinish > 0f ? $"${config.PaymentFinish:F2} fixed" : "";
+        string bonus = config.PaymentBonus > 0f ? $"${config.PaymentBonus:F2} per {config.PaymentBonusPoints:F0} points" : "";
+        return fixedPay.Length > 0 && bonus.Length > 0 ? $"{fixedPay} +\n{bonus}" : fixedPay + bonus;
     }
 
     // The rows for a logged-in participant: the server's experiments in its order, each with the standing it reported.
@@ -100,7 +101,7 @@ public class MenuScreen : MonoBehaviour
             switch (s.status)
             {
                 case "finished":
-                    row.Action = config != null && !config.CountsTowardTotal ? "Done" : "View";             // a practice experiment has nothing to view
+                    row.Action = config != null && !config.CountsTowardTotal && !MenuFlow.CarriesCode(s.code, standings, catalog) ? "Done" : "View";             // a practice experiment has nothing to view, except the one that carries the completion code
                     row.Enabled = row.Action == "View";
                     row.Detail = "Completed";
                     row.Progress = 1f;
@@ -271,11 +272,11 @@ public class MenuScreen : MonoBehaviour
     private void BuildStrip(MenuFlow flow, float centerY, float height)
     {
         Transform strip = UiStyle.Rounded(transform, "Strip", UiStyle.Glass, 0f, centerY, PanelWidth, height, UiStyle.PanelRadius).transform;
-        const float stepWidth = 286f, stepGap = 12f, stepHeight = 56f;
+        const float stepWidth = 360f, stepGap = 12f, stepHeight = 56f;
         float stepY = height / 2f - 20f - stepHeight / 2f;
-        for (int i = 0; i < 5; i++)
+        for (int i = 0; i < flow.Steps.Length; i++)
         {
-            float x = (i - 2) * (stepWidth + stepGap);
+            float x = (i - (flow.Steps.Length - 1) / 2f) * (stepWidth + stepGap);
             int style = flow.Styles[i];
             Color fill = style == MenuFlow.Now ? UiStyle.Accent : style == MenuFlow.Done ? new Color(UiStyle.Good.r, UiStyle.Good.g, UiStyle.Good.b, 0.22f) : UiStyle.FieldGlass;
             Color ink = style == MenuFlow.Now ? UiStyle.Panel : style == MenuFlow.Done ? UiStyle.Good : UiStyle.Muted;
@@ -286,9 +287,9 @@ public class MenuScreen : MonoBehaviour
             label.fontSizeMin = 16f;
             label.fontSizeMax = 24f;
             label.textWrappingMode = TextWrappingModes.NoWrap;
-            if (i == 4 && flow.CashOutStep)
+            if (i == flow.Steps.Length - 1 && flow.CashOutStep)
             {
-                // step 5 is a way to the Cash out page for a participant who does not find the button
+                // the last step is a way to the Cash out page for a participant who does not find the button
                 var button = box.gameObject.AddComponent<Button>();
                 button.targetGraphic = box;
                 button.onClick.AddListener(() => Choose(CashOutCode));

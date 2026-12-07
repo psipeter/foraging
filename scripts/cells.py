@@ -7,10 +7,10 @@ A table (`scripts/design/tables/<code>.json`) lists cells: {"id", "class" (addit
 `realize` turns each cell into a session with `factors.realize` and writes `scripts/design/realized/<code>.json`, which the design module of that experiment reads (`design/tabled.py`), so that
 `build_experiment.py <code>` is fast and deterministic: realising a cell takes minutes (simulation), building a session does not.
 
-A table may give a "duration" in seconds (default 120): the sessions are realised at that length, with the anchor `factors.ANCHOR_RATE` times it. A cell may give its own "duration", which replaces the table's for that cell.
+A table may give a "duration" in seconds (default 120): the sessions are realised at that length. A cell may give its own "duration", which replaces the table's for that cell.
 
 A cell is realised with up to `draws` nuisance draws (which corner an additive map sits in, the start of the search that places the other maps' bumps), the first that holds the cap on the
-best bush (`factors.MAX_PEAK`) and the anchor, and a cell for which none does is recorded as inaccessible with the reasons. The session's world is the cell's `world_seed` if it gives one, else `FIRST_WORLD_SEED + 100 * id` (no search among worlds since 2026-11-18: with the pool placed at random the learner's points vary 9 to 11 percent of the anchor across worlds; a placement that needs a redraw or a search will bring its own). The best bush
+best bush (`factors.MAX_PEAK`), and a cell for which none does is recorded as inaccessible with the reasons. The session's world is the cell's `world_seed` if it gives one, else `FIRST_WORLD_SEED + 100 * id` (no search among worlds since 2026-11-18: with the pool placed at random the learner's points vary 9 to 11 percent of the anchor across worlds; a placement that needs a redraw or a search will bring its own). The best bush
 sets the session's `rewardFeedbackMax`. A rerun skips the cells already done.
 """
 
@@ -30,7 +30,7 @@ import world
 ROOT = Path(__file__).resolve().parent.parent
 TABLES = ROOT / "scripts" / "design" / "tables"
 REALIZED = ROOT / "scripts" / "design" / "realized"
-CALIBRATOR = 1                   # the version of the recipe (the anchor, the cap, the classes): raise it when a change would realise a cell differently
+CALIBRATOR = 3                   # the version of the recipe (the peak, the cap, the classes): raise it when a change would realise a cell differently (2: the gain is no longer solved for an anchor, the peak is `factors.PEAK` at gain 1; 3: cells are realised in the build's tile fields, 7 bushes per patch, cluster radius 12, spacing 8; 2026-12-04)
 FIRST_WORLD_SEED = 9001
 DRAWS = 6
 
@@ -47,24 +47,32 @@ def aspect_of(cell_id, draw):
     return value_maps.corner_aspect(rng.choice(value_maps.CORNER_STRETCHES), bool(rng.integers(2)))
 
 
+def tile_overrides():
+    """The tile fields every built session shares (`design/FOR.py` TILE_FIELDS: bushes per patch, cluster radius and spacing) as `load_session` overrides, so that a cell is realised, its tile radius calibrated and its worlds
+    measured in the layout the sessions are built with, not in that of the template asset (FOR_S1). TUT S1 sets its own in `design/TUT.py` and takes only the realised map."""
+    from design import FOR
+    import re
+    keys = ("tileBushes", "tileClusterRadius", "tileClusterSpacing")
+    return {re.sub(r"([A-Z])", lambda m: "_" + m.group(1).lower(), k): FOR.TILE_FIELDS[k] for k in keys}
+
+
 def realize_cell(cell, session="FOR_S1", draws=DRAWS, duration=120.0, **overrides):
     """The realised session of one cell (at `duration` seconds), or an `inaccessible` record naming why each draw failed. A cell may fix the nuisance of an additive map: `corner` ([shape, colour], each 0 or 1) and `aspect` (shape width over colour width), else they are drawn, and limit the centre of any other map to `center` ([lowest, highest] of both coordinates, or [[shape lowest, highest], [colour lowest, highest]], default [0, 1]) and a non-separable map's tilt to `angle` ([lowest, highest] degrees, default [15, 75]); `world_candidates` sets how many worlds are searched."""
-    overrides = {**overrides, "session_duration": float(duration)}
+    overrides = {**tile_overrides(), **overrides, "session_duration": float(duration)}
     name, cid, gini = cell["class"], int(cell["id"]), float(cell["gini"])
     interaction = cell["interaction"] if "interaction" in cell else value_maps.default_interaction(name, gini)
     failed = []
     for draw in range(draws):
         try:
-            r = factors.realize(session, gini, interaction, value_maps.CLASS_KLASS[name], float(cell["travel_time"]), corner=tuple(float(x) for x in cell["corner"]) if "corner" in cell else corner_of(cid, draw), aspect=float(cell["aspect"]) if "aspect" in cell else aspect_of(cid, draw), gain=float(cell["gain"]) if "gain" in cell else None, seed=draw, **{k: cell[k] for k in ("center", "at", "angle") if k in cell}, **overrides)
+            r = factors.realize(session, gini, interaction, value_maps.CLASS_KLASS[name], float(cell["travel_time"]), corner=tuple(float(x) for x in cell["corner"]) if "corner" in cell else corner_of(cid, draw), aspect=float(cell["aspect"]) if "aspect" in cell else aspect_of(cid, draw), seed=draw, **{k: cell[k] for k in ("center", "at", "angle") if k in cell}, **overrides)
         except ValueError as e:
             failed.append({"draw": draw, "error": str(e)[:220]})
             continue
         valuemap, settings = r["map"], r["settings"]
-        anchor = factors.anchor_points(duration)
         peak = valuemap.descriptors()["max"]
         world_seed = int(cell.get("world_seed", FIRST_WORLD_SEED + 100 * cid))
         return {"id": cid, "status": "ok", "knobs": {k: cell[k] for k in cell if k != "id"}, "interaction": interaction, "draw": draw, "failed_draws": failed, "map": valuemap.to_dict(), "settings": settings,
-                "peak": peak, "feedback_max": min(factors.FRUIT_CAP, math.ceil(peak)), "duration": float(duration), "anchor_points": anchor, "world_seed": world_seed, "achieved": r["achieved"], "within_tolerance": r["within_tolerance"],
+                "peak": peak, "feedback_max": min(factors.FRUIT_CAP, math.ceil(peak)), "duration": float(duration), "world_seed": world_seed, "achieved": r["achieved"], "within_tolerance": r["within_tolerance"],
                 "calibrator": CALIBRATOR}
     return {"id": cid, "status": "inaccessible", "knobs": {k: cell[k] for k in cell if k != "id"}, "failed_draws": failed, "duration": float(duration), "calibrator": CALIBRATOR}
 
@@ -116,7 +124,7 @@ def show(code):
         if c["status"] == "ok":
             a = c["achieved"]["points"]
             print(f"{c['id']:3d} {k['class']:15s} gini {k['gini']:.2f} travel {k['travel_time']:4.1f}: draw {c['draw']}, peak {c['peak']:.1f} (feedback maximum {c['feedback_max']}), "
-                  f"learner {a[factors.ANCHOR_AGENT][0]:.0f} (anchor {c.get('anchor_points', factors.anchor_points(120.0)):.0f}) and oracle {a['oracle'][0]:.0f} on the check worlds, world {c['world_seed']}")
+                  f"learner {a['learner'][0]:.0f} and oracle {a['oracle'][0]:.0f} on the check worlds, world {c['world_seed']}")
             leaving = c["achieved"].get("leaving")
             if leaving:
                 for family, label in (("top_k", "top-k"), ("thr_q", "thr-q")):

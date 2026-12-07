@@ -11,6 +11,9 @@ Shader "Foraging/FruitUnlit"
         _ShadingFloor ("Shading Floor", Range(0,1)) = 0.3
         _Brightness ("Brightness", Float) = 1
         _Gray ("Gray", Range(0,1)) = 0
+        // Blend factors: the defaults (One, Zero) are plain opaque rendering, which is what every fruit uses. Only a bush's memory-aid fruit swaps in a material with SrcAlpha / OneMinusSrcAlpha while they fade in (Tree.RunMemoryAid).
+        [HideInInspector] _SrcBlend ("Src Blend", Float) = 1
+        [HideInInspector] _DstBlend ("Dst Blend", Float) = 0
     }
 
     SubShader
@@ -27,6 +30,7 @@ Shader "Foraging/FruitUnlit"
             Name "FruitLit"
             Tags { "LightMode"="UniversalForward" }
 
+            Blend [_SrcBlend] [_DstBlend]
             ZWrite On
             Cull Back
 

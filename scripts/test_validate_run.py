@@ -533,13 +533,43 @@ def _grouped(name, index, group, source="server"):
 
 
 def test_the_study_group_check_follows_the_groups_session_lists():
-    assert _grouped("PCX_M2", 1, "A").status == PASS                   # A plays PCX_S1, PCX_M2, PCX_M3
-    assert _grouped("PCX_S2", 1, "B").status == PASS and _grouped("PCX_M1", 0, "B").status == PASS
-    assert _grouped("PCX_S2", 1, "A").status == FAIL                   # the other group's map
-    assert _grouped("PCX_M2", 0, "A").status == FAIL                   # the right list, the wrong position
-    assert _grouped("PCX_M2", 1, "A", "override").status == WARN       # a developer's choice is not an assignment
-    assert _grouped("PCX_M2", 1, "C").status == FAIL
+    assert _grouped("PCX_S2", 1, "A").status == PASS                   # A plays PCX_S1, PCX_S2, PCX_M3
+    assert _grouped("PCX_M2", 1, "B").status == PASS and _grouped("PCX_M1", 0, "B").status == PASS
+    assert _grouped("PCX_M2", 1, "A").status == FAIL                   # the other group's map
+    assert _grouped("PCX_S2", 0, "A").status == FAIL                   # the right list, the wrong position
+    assert _grouped("PCX_S2", 1, "A", "override").status == WARN       # a developer's choice is not an assignment
+    assert _grouped("PCX_S2", 1, "C").status == FAIL
     assert v.check_study_group(golden())[0].status == SKIP             # no event: a log from before the groups
     ctx = golden()
     ctx.events = ctx.events + [event(0.1, "study_group", payload={"group": "A", "source": "server"})]
     assert v.check_study_group(ctx)[0].status == SKIP                  # session "T": not a counterbalanced experiment
+
+
+# --- the untimed start (clockHeldAtStart) ---------------------------------------------------------------------------------------------------
+
+def untimed_ctx(events, held=True, duration=120.0):
+    import numpy as np
+    ev = [{"type": k, "t": t, "payload": p} for t, k, p in events]
+    return v.Ctx(row={"config": {"clockHeldAtStart": held, "sessionDuration": duration}, "completed": True}, traj=np.zeros((0, 4)), events=ev, sets=None, truncated=[])
+
+
+def test_the_clock_start_passes_when_the_timed_part_is_the_session_duration():
+    ctx = untimed_ctx([(0, "session_start", {}), (40, "hint_shown", {"id": "bout:4"}), (40, "hint_dismissed", {"id": "bout:4"}), (40, "clock_start", {"hint": "bout:4"}), (160, "session_end", {})])
+    results = by_name(v.check_clock_start(ctx))
+    assert results["clock start"].status == PASS and results["timed part = sessionDuration"].status == PASS
+
+
+def test_a_wrong_timed_part_fails():
+    ctx = untimed_ctx([(40, "hint_dismissed", {"id": "bout:4"}), (40, "clock_start", {"hint": "bout:4"}), (130, "session_end", {})])
+    assert by_name(v.check_clock_start(ctx))["timed part = sessionDuration"].status == FAIL
+
+
+def test_a_completed_untimed_session_that_never_started_its_clock_fails_and_a_timed_session_skips():
+    assert by_name(v.check_clock_start(untimed_ctx([(0, "session_start", {}), (120, "session_end", {})])))["clock start"].status == FAIL
+    assert by_name(v.check_clock_start(untimed_ctx([(0, "session_start", {}), (120, "session_end", {})], held=False)))["clock start"].status == SKIP
+
+
+def test_a_selection_break_before_the_clock_start_is_part_of_the_untimed_start():
+    ctx = untimed_ctx([(10, "rank_break_start", {"break": 1}), (20, "rank_break_end", {"break": 1}), (40, "hint_dismissed", {"id": "x"}), (40, "clock_start", {"hint": "x"}), (160, "session_end", {})])
+    results = by_name(v.check_clock_start(ctx))
+    assert results["clock start"].status == PASS and results["timed part = sessionDuration"].status == PASS       # the break is not subtracted twice

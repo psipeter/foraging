@@ -3,8 +3,7 @@
     ./venv/bin/python scripts/pilot_report.py preview PCX [--workers 3] [--agents] [--out results/pilot_PCX_preview.png]
     ./venv/bin/python scripts/pilot_report.py report  PCX [--workers 3] [--no-agents] [--out docs/pilots/PCX.png]
 
-`preview` reads the table `design/tables/<code>.json` and needs no simulation: each cell's map is calibrated to its Gini, interaction and class (`value_maps.calibrate_map`), given the gain that makes the
-mean bush value `TARGET_MEAN` (the independence runs held the anchor with a mean bush value of 2.2, within about 12 percent over every class and Gini: an approximation, `cells.py realize` solves the real gain),
+`preview` reads the table `design/tables/<code>.json` and needs no simulation: each cell's map is calibrated to its Gini, interaction and class (`value_maps.calibrate_map`) at the peak `factors.PEAK`,
 and its world is generated (`factors.PLACEMENT`, the cell's world seed) and measured. `report` reads the realised file `design/realized/<code>.json` (gain, layout and world seed as realised) and measures
 its worlds. Agents run on the cell's own world only, one world each: nearest, learner, oracle and the four patch-foraging benchmarks of `patch_foraging.py` (points and bushes taken per patch), a few percent of noise for the learner, no 40 world check.
 
@@ -29,7 +28,6 @@ import value_maps
 import world
 
 ROOT = Path(__file__).resolve().parent.parent
-TARGET_MEAN = 2.2               # the mean bush value of a session at its realised gain, over the independence runs (2.1 to 2.3 in the means of every class)
 AGENTS = ("nearest", "learner", "oracle", *patch_foraging.FACTORIES)
 C_IN = None            # set by --human-steps: the patch-foraging benchmarks believe the step inside a patch takes this many seconds (patch_foraging.HUMAN_C_IN)
 
@@ -51,7 +49,7 @@ ROWS = (                         # (key, label, format); a key a record lacks is
     ("tile_sum_dev", "largest patch total deviation", "{:.2f}"),
     ("share_fruit_over_cap", "share of fruits paying over 9", "{:.4f}"), ("max_fruit", "largest fruit pay", "{:.0f}"),
     ("agents", None, None),
-    ("nearest", "nearest, own world", "{:.0f}"), ("learner", "learner, own world", "{:.0f}"), ("oracle", "oracle, own world", "{:.0f}"), ("anchor", "anchor (learner)", "{:.0f}"),
+    ("nearest", "nearest, own world", "{:.0f}"), ("learner", "learner, own world", "{:.0f}"), ("oracle", "oracle, own world", "{:.0f}"),
     ("dp_finite", "dp_finite (optimal stopping)", "{:.0f}"), ("dp_average", "dp_average (optimal rate)", "{:.0f}"), ("mvt", "mvt (marginal value)", "{:.0f}"), ("mvt_running", "mvt_running (experienced rate)", "{:.0f}"),
     ("dp_finite_bushes", "bushes per patch, dp_finite", "{:.2f}"), ("dp_average_bushes", "bushes per patch, dp_average", "{:.2f}"), ("mvt_bushes", "bushes per patch, mvt", "{:.2f}"), ("mvt_running_bushes", "bushes per patch, mvt_running", "{:.2f}"),
 )
@@ -76,7 +74,6 @@ def session_metrics(valuemap, w, agents=()):
                 m[a], m[f"{a}_bushes"] = float(run.total), tile_calibration.route_stats(run, tile_of, w.value)["per_visit"]
             else:
                 m[a] = float(sim.run_n(REGISTRY[a], worlds=[w]).totals[0])
-        m["anchor"] = factors.anchor_points(w.params.session_duration)
     return m
 
 
@@ -113,8 +110,8 @@ def _record(job):
             corner = tuple(float(x) for x in cell["corner"]) if "corner" in cell else cells.corner_of(cid, 0)
             aspect = float(cell["aspect"]) if "aspect" in cell else cells.aspect_of(cid, 0)
             base = world.load_session(session, session_duration=float(duration))
-            shaped = value_maps.calibrate_map(gini, interaction, value_maps.CLASS_KLASS[kind], std=float(base.reward_std), corner=corner, aspect=aspect, seed=0, **{k: cell[k] for k in ("center", "at") if k in cell})
-            valuemap = value_maps.ValueMap(shaped.bumps, shaped.noise, {"type": "gain", "value": TARGET_MEAN / shaped.descriptors()["mean"]})
+            shaped = value_maps.calibrate_map(gini, interaction, value_maps.CLASS_KLASS[kind], std=float(base.reward_std), scale=factors.PEAK, corner=corner, aspect=aspect, seed=0, **{k: cell[k] for k in ("center", "at") if k in cell})
+            valuemap = shaped
             settings = {**factors.calibrate(world.load_session(session, session_duration=float(duration), **valuemap.compile()), float(cell["travel_time"])), **factors.PLACEMENT}
             seed = int(cell.get("world_seed", cells.FIRST_WORLD_SEED + 100 * cid))
         else:

@@ -8,6 +8,7 @@ CODE = "PSP"
 TITLE = "Study C"                 # what participants see (the menu, the screens); our name for it is NAME
 NAME = "Sparsity study"
 REQUIRES = ("PCX", "PSC")
+ENABLED = False                   # hidden (PI, 2026-12-04): sparsity (Gini) is not an experiment for now, the study focuses on complexity (PCX) and spacing (PSC); the design, table, realised cells, assets and files stay, and `build_experiment.py` takes it out of the catalog (and `counterbalance.SEQUENCE` leaves it out). To bring it back: remove this line and add it to the SEQUENCE.
 TEMPLATE_SESSION = "FOR_S1"
 
 

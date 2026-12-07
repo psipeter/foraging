@@ -1,6 +1,7 @@
 Foraging task
 
+This is a new world with **new rules** for points and bushes
 Harvest and select bushes to collect **points**
-The more points you earn, the more **money** you earn
+The more points you earn, the more ==money== you earn
 
 Press [Enter] to begin

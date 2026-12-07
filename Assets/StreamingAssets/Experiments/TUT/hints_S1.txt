@@ -9,55 +9,142 @@
 # Triggers (Assets/Scripts/UI/TutorialHints.cs; an unknown one is an error): bout n (a harvest that took fruit ends), patch_switch n (the nth qualifying patch leaving, as the selections count them),
 # selection_start n, selection_end n, time_elapsed s (the first moment s foraging seconds have passed), time_left s (the first moment s foraging seconds or fewer are left; the clock pulses yellow while the hint is up). A waiting foraging hint holds back a selection hint behind it; after a resume, counts carry on from the highest hint of a trigger already shown.
 # {points} is what the harvest that fired it earned.
+# A line `!objective text` adds an entry to the Objectives column when the popup is dismissed (checking off the open ones when it is shown); `!complete` only checks them off, `!reword_objective text` rewords the open one, `!flash_score` pulses the score pill, `!unless id` drops the popup if that one was shown. Triggers added: `ready`, `partial`, `bush_done` (see TutorialHints.cs). The trigger `start` fires when the session's instruction page is dismissed.
+# `partial_timed` is `partial` once the clock runs (a count of its own). `!reset_score` sets the score to 0 when the popup is dismissed, `!pulse_clock` keeps the clock pulsing yellow to the end, `{seconds}` is the session's length.
+# A line `!start_clock` in a block (with `clockHeldAtStart`): the popup shows the clock, still held, and dismissing it starts the clock (`clock_start`). Until then there is no time limit and the clock is hidden.
 
-@time_elapsed 20
-Looking around
+@start
+!objective Harvest a bush
 
-You can control the **sensitivity** of the mouse with [+/-]
-The arrow keys always look at a fixed rate
-
-Press [Enter] to continue
-
-@bout 1
+@ready
 Harvesting
+!delay 0.5
 
-Harvesting this bush earned {points} points
-You can **stop** harvesting a bush anytime, or **return** to a bush later
-Try harvesting a different bush
+When you are close to a bush and looking at it, your cursor will look like [Ring]
+
+You are now ready to harvest. **Hold** [Space] to continuously pick fruit.
+
+Press [Enter] to continue
+
+@partial
+Partial harvesting
+!reword_objective Harvest a bush => Fully harvest a bush
+
+You released [Space] before you picked all the fruit from this bush.
+
+This is often a good strategy for **sampling** a bush.
+
+For now, please finish harvesting the bush.
 
 Press [Enter] to continue
 
-@bout 2
-Features
+@partial_timed
+Partial harvesting
 
-Harvesting this bush earned {points} points
-A bush's **shape** and/or **color** determine how many points you get
-Try harvesting a few more bushes, then move to a new area
+You released [Space] before you picked all the fruit from this bush.
+
+This is often a good strategy for **sampling** a bush.
 
 Press [Enter] to continue
+
+@bush_done
+Points
+!objective Harvest all nearby bushes
+!flash_score
+
+The fruit from this bush were worth =={points} points==.
+
+These points are added to your total **score**.
+
+Try harvesting another bush.
+
+Press [Enter] to continue
+
+@bush_done 2
+Color & shape
+
+The fruit from this bush were worth =={points} points==.
+
+The **color** and **shape** of each bush is different.
+
+A hidden **rule** determines how points depend on color and shape.
+
+To make more ==money==, you must **discover** this rule.
+
+Harvest the remaining nearby bushes.
+
+Press [Enter] to continue
+
+@wall_touch
+Keep harvesting
+
+Please fully harvest all the **nearby bushes** before moving on.
+
+Press [Enter] to continue
+
+@patch_done
+Learning
+!delay 0.5
+!objective Walk to a new set of bushes
+
+Look back at the bushes you harvested.
+
+**Think** about which bushes earned the most points.
+
+The point rule is the **same** for all bushes in a world.
+
+Now walk to a new set of bushes.
+
+Press [Enter] to continue
+
+@patch_done 2
+!objective Walk to a new set of bushes
 
 @selection_start 1
 Selection
+!objective Select the {picks} most valuable bushes
 
-**Select** the most valuable bushes based on what you learned
-Move the cursor with the [Mouse] or [Arrows]
-Press [Space] or [Click] on a bush to select or unselect it
-Press [Enter] to confirm your choices
+We will sometimes give you **tests** to see how well you've learned the world's **rule**.
+
+In these tests, **select** the most valuable bushes based on what you've learned.
 
 Press [Enter] to continue
 
 @selection_end 1
-Selection
+Test performance
+!objective Harvest a new set of bushes
 
-You earn up to **100 points** for selecting better bushes
-These **hidden** points are added at the end of the session
+You can earn up to =={test_points} points== **per test** for high test scores.
 
-Press [Enter] to continue
+However, we **won't** tell you what your test scores/points are until later.
 
-@time_left 60
-Scoring
-
-You have a limited **time** in each session
-Learn and harvest **efficiently** to earn more **points**
+Harvest more bushes to continue learning.
 
 Press [Enter] to continue
+
+@selection_start 2
+!objective Select the {picks} most valuable bushes
+
+@selection_start 3
+!objective Select the {picks} most valuable bushes
+
+@selection_end 3
+!complete
+
+@selection_end 2
+Time and Selectivity
+!start_clock
+!reset_score
+!pulse_clock
+!objective Earn as many points as you can by harvesting high-value bushes
+
+In the main study, you have **limited time** to forage.
+
+To earn money, you must be **selective** in which bushes you harvest.
+
+You do **not** have to fully harvest all bushes.
+
+In the next {seconds} seconds, collect as many points as you can by harvesting high-value bushes.
+
+Press [Enter] to start the clock
+

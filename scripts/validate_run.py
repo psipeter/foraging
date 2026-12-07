@@ -34,6 +34,7 @@ PASS, WARN, FAIL, SKIP = "PASS", "WARN", "FAIL", "SKIP"
 TOL = 1e-6              # points are whole numbers; a sum differing by more than this is wrong
 CLOCK_TOL = 1.5         # seconds a session's foraging time may differ from sessionDuration
 COOLDOWN_TOL = 0.05     # seconds
+RANKING_SUM_TOL = 0.001    # points: each set's points and the session total are logged to 4 decimals, so a session's sum of the rows differs from its total by a few units in the fourth decimal
 DENSE_POINTS_TOL = 0.01    # points: the logged bush values are rounded to 4 decimals, so the dense score recomputed from them differs from the game's by up to about 0.002
 STILL_TOL = 1e-3        # world units the player may move in a break
 SETTLE_SECONDS = 0.25   # seconds after a break's start in which the last momentum may still move the player
@@ -70,6 +71,12 @@ class Ctx:
     @property
     def foraging_points(self):
         return self.row.get("foraging_points")
+
+    @property
+    def clock_start(self):
+        """Session seconds of the `clock_start` event (SessionConfig.clockHeldAtStart: the clock was held until then), 0 for a session that starts timed."""
+        times = [e["t"] for e in self.events if e["type"] == "clock_start"]
+        return min(times) if times else 0.0
 
     @property
     def selection_every(self):
@@ -122,6 +129,32 @@ def _of(ctx, kind):
     return [e for e in ctx.events if e["type"] == kind]
 
 
+def check_clock_start(ctx):
+    """The untimed start (clockHeldAtStart): a completed session logs one `clock_start`, and the time after it (outside breaks) equals sessionDuration. A selection break may fall before it: that time is part of the untimed start."""
+    name = "clock start"
+    held = bool(ctx.config.get("clockHeldAtStart"))
+    starts = _of(ctx, "clock_start")
+    if not held and not starts:
+        return [Result(name, SKIP, "the session starts timed")]
+    problems = []
+    if not held:
+        problems.append("a clock_start event in a session whose config does not hold the clock at the start")
+    if len(starts) > 1:
+        problems.append(f"{len(starts)} clock_start events")
+    if held and ctx.completed and not starts:
+        problems.append("a completed session never started its clock")
+    if starts:
+        if not any(e["type"] == "hint_dismissed" and _payload(e).get("id") == _payload(starts[0]).get("hint") for e in ctx.events):
+            problems.append("no hint_dismissed for the hint that started the clock")
+    out = [Result(name, FAIL if problems else PASS, "; ".join(problems) or f"the clock started at {starts[0]['t']:.3f} s")]
+    ends, duration = _of(ctx, "session_end"), ctx.config.get("sessionDuration")
+    if held and starts and ends and duration is not None:
+        foraging = _foraging_time(ends[-1]["t"], _complete_breaks(ctx), ctx.clock_start)
+        out.append(Result("timed part = sessionDuration", FAIL if abs(foraging - duration) > CLOCK_TOL else PASS,
+                          f"{foraging:.2f} s after the clock start (and outside breaks), sessionDuration {duration:.2f}"))
+    return out
+
+
 def _skip_no_selection(name):
     return [Result(name, SKIP, "the session has no selection (selectionEvery 0)")]
 
@@ -137,7 +170,14 @@ def check_foraging_points(ctx):
         return [Result("foraging_points", WARN, "not recorded in session.json")]
     out = []
     totals = [e["running_total"] for e in fruits]
-    cumulative = np.cumsum([e["reward"] for e in fruits]) if fruits else np.array([])
+    resets = sorted(e["t"] for e in _of(ctx, "score_reset"))          # the tutorial's timed lesson sets the score back to 0: the totals after it count from 0
+    cumulative, running, seen = [], 0.0, 0
+    for e in fruits:
+        while seen < len(resets) and resets[seen] <= e["t"]:
+            running, seen = 0.0, seen + 1
+        running += e["reward"]
+        cumulative.append(running)
+    cumulative = np.array(cumulative)
     problems = []
     if fruits and abs(totals[-1] - points) > TOL:
         problems.append(f"foraging_points {points} != last running_total {totals[-1]}")
@@ -148,7 +188,8 @@ def check_foraging_points(ctx):
     if not fruits and points != 0:
         problems.append(f"foraging_points {points} with no fruit event")
     out.append(Result("foraging_points = running_total", FAIL if problems else PASS, "; ".join(problems) or f"{points} after {len(fruits)} fruits"))
-    total = float(np.sum([e["reward"] for e in fruits])) if fruits else 0.0
+    last_reset = resets[-1] if resets else -np.inf
+    total = float(np.sum([e["reward"] for e in fruits if e["t"] >= last_reset])) if fruits else 0.0
     out.append(Result("foraging_points = sum of fruit rewards", FAIL if abs(total - points) > TOL else PASS, f"foraging_points {points}, sum of rewards {total}"))
     return out
 
@@ -275,7 +316,7 @@ def check_session_totals(ctx):
         out.append(Result("ranking_points", WARN, "not recorded"))
     else:
         total = sum(r["points"] or 0 for r in (ctx.sets or []))
-        out.append(Result("ranking_points = sum of set points", FAIL if abs(total - rp) > TOL else PASS, f"session.json {rp}, sum of rows {total}"))
+        out.append(Result("ranking_points = sum of set points", FAIL if abs(total - rp) > RANKING_SUM_TOL else PASS, f"session.json {rp}, sum of rows {total}"))
     ends = _of(ctx, "session_end")
     if not ends:
         out.append(Result("session_end payload = session row", SKIP if not ctx.completed else WARN, "no session_end event"))
@@ -441,9 +482,9 @@ def _complete_breaks(ctx):
     return [(s, e) for s, e in break_pairs(ctx.events)[0] if e is not None]
 
 
-def _foraging_time(t, breaks):
-    """Foraging seconds at session time t: t minus the time held by the breaks that ended before t (a break open at t holds up to t)."""
-    return t - sum(min(e, t) - s for s, e in breaks if s < t)
+def _foraging_time(t, breaks, start=0.0):
+    """Foraging seconds at session time t: t minus the untimed start (the clock is held from 0 to `start`, the `clock_start` event: Ctx.clock_start) and the time held by the breaks after it (a break before the clock started is part of the untimed start; one open at t holds up to t)."""
+    return t - min(start, t) - sum(max(0.0, min(e, t) - max(s, start)) for s, e in breaks if s < t)
 
 
 SCHEDULE_TOL = 0.25      # seconds: a break may not start earlier than its scheduled foraging second (the frame it fell due in)
@@ -460,7 +501,7 @@ def _scheduled_breaks(ctx, breaks, times, start_payload, number, resumed):
         if nb > len(times):
             problems.append(f"break {nb} is beyond the schedule of {len(times)}")
             continue
-        elapsed = _foraging_time(s, breaks[:k])
+        elapsed = _foraging_time(s, breaks[:k], ctx.clock_start)
         if elapsed < times[nb - 1] - SCHEDULE_TOL:
             problems.append(f"break {nb} started at foraging second {elapsed:.2f}, before its time {times[nb - 1]:g}")
         elif elapsed > times[nb - 1] + wait + 1.0 and not resumed:
@@ -483,7 +524,13 @@ def check_break_rules(ctx):
     if not ctx.has_selection:
         return _skip_no_selection("break rules")
     cfg, breaks = ctx.config, _complete_breaks(ctx)
+    all_breaks, final_break = breaks, None
+    if cfg.get("selectionFinal") and breaks and cfg.get("sessionDuration") is not None \
+            and abs(float(cfg["sessionDuration"]) - _foraging_time(breaks[-1][0], breaks[:-1], ctx.clock_start)) <= CLOCK_TOL:
+        final_break, breaks = breaks[-1], breaks[:-1]          # the final selection (selectionFinal) starts when the clock reaches 0: it is not one of the leaving- or schedule-based breaks
     out = []
+    if final_break:
+        out.append(Result("final selection at the clock's end", PASS, f"started at session t={final_break[0]:.2f}, with the clock at 0"))
     ev, tr = ctx.events, ctx.traj
     starts = [s for s, _ in breaks]
     every, cooldown = max(ctx.selection_every, 1), cfg.get("selectionCooldown")
@@ -559,7 +606,7 @@ def check_break_rules(ctx):
         for k in range(1, len(breaks)):
             if start_payload.get(breaks[k][0], {}).get("resumed"):
                 continue
-            gap = _foraging_time(breaks[k][0], breaks) - _foraging_time(breaks[k - 1][1], breaks)
+            gap = _foraging_time(breaks[k][0], breaks, ctx.clock_start) - _foraging_time(breaks[k - 1][1], breaks, ctx.clock_start)
             if gap < cooldown - COOLDOWN_TOL:
                 problems.append(f"break {k + 1} started {gap:.2f} foraging seconds after break {k} ended (selectionCooldown {cooldown})")
         out.append(Result("break cooldown", FAIL if problems else PASS, "; ".join(problems) or f"{max(len(breaks) - 1, 0)} gaps >= {cooldown} s"))
@@ -588,7 +635,7 @@ def check_break_rules(ctx):
     else:
         problems, notes = [], []
         for k, (s, _) in enumerate(breaks):
-            left = duration - _foraging_time(s, breaks[:k])
+            left = duration - _foraging_time(s, breaks[:k], ctx.clock_start)
             if left <= 0:
                 problems.append(f"break {k + 1} started with {left:.2f} s left")
             elif left <= last:        # the switch counted earlier, the start waited for a harvest bout to end: not decidable from the log
@@ -622,9 +669,9 @@ def check_break_rules(ctx):
         out.append(Result("foraging time = sessionDuration", SKIP, "session not completed"))
     else:
         end = ends[-1]["t"] if ends else float(tr[-1, 0])
-        foraging = _foraging_time(end, breaks)
+        foraging = _foraging_time(end, all_breaks, ctx.clock_start)
         off = abs(foraging - duration) > CLOCK_TOL
-        detail = f"foraging time {foraging:.2f} s (session clock {end:.2f} s minus {end - foraging:.2f} s of breaks), sessionDuration {duration:.2f}"
+        detail = f"foraging time {foraging:.2f} s (session clock {end:.2f} s minus {end - foraging:.2f} s of breaks and the untimed start), sessionDuration {duration:.2f}"
         out.append(Result("foraging time = sessionDuration", (WARN if ctx.reduced else FAIL) if off else PASS, detail + (" (a reduced run)" if ctx.reduced else "")))
 
     # the pool, in order
@@ -648,7 +695,7 @@ def check_break_rules(ctx):
 
 CHECKS = (check_foraging_points, check_fruit_rewards, check_ranking_sets, check_session_totals,
           check_event_sequence, check_start_end, check_trajectory_count, check_break_events, check_set_events, check_world, check_study_group,
-          check_break_rules)
+          check_break_rules, check_clock_start)
 
 
 def _find_pool(world_path, world_file):

@@ -55,6 +55,24 @@ public class HarvestUI : MonoBehaviour
     private const float SealedPopupScale = 1.6f;      // the sealed "? / 100" (dense) or "+???" after a selection set, larger than a harvest popup
 
     private HintPill _hint;
+    private UnityEngine.UI.Image _scorePlate;
+    private Color _plateIdle;
+    private bool _pulse;
+    private static readonly Color PulseColor = new Color(1f, 0.85f, 0.2f, 1f);
+
+    // The score pill pulses yellow (a popup about the score is on screen), as the clock does for a popup about the time; false puts the colours back.
+    public void SetScorePulse(bool pulse)
+    {
+        _pulse = pulse;
+        if (!pulse && totalScoreText != null)
+        {
+            totalScoreText.color = Color.white;
+            if (_scorePlate != null)
+            {
+                _scorePlate.color = _plateIdle;
+            }
+        }
+    }
 
     private void Start()
     {
@@ -68,6 +86,9 @@ public class HarvestUI : MonoBehaviour
             // upper right, a pill 64 from the corner (the serialized position, size and colour are the old rectangle's and no longer used)
             UiStyle.HudPlate(totalScoreText, new Vector2(-(64f + 130f), -(44f + 34f)), new Vector2(260f, 68f), 46f, new Color(0.06f, 0.067f, 0.09f, 0.55f), "ScorePlate");
             ShowScore();
+            Transform plate = totalScoreText.transform.parent.Find("ScorePlate");
+            _scorePlate = plate != null ? plate.GetComponent<UnityEngine.UI.Image>() : null;
+            _plateIdle = _scorePlate != null ? _scorePlate.color : Color.clear;
         }
     }
 
@@ -90,6 +111,16 @@ public class HarvestUI : MonoBehaviour
             _flash = Mathf.Max(0f, _flash - Time.unscaledDeltaTime / Mathf.Max(scoreFlashSeconds, 0.01f));
             Color flash = sessionConfig != null ? sessionConfig.PopupColor : Color.white;
             totalScoreText.color = Color.Lerp(Color.white, flash, _flash);
+        }
+
+        if (_pulse)
+        {
+            float k = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 2f * Mathf.PI * 1.2f);      // unscaled: the popup holds the game still
+            totalScoreText.color = Color.Lerp(Color.white, PulseColor, k);
+            if (_scorePlate != null)
+            {
+                _scorePlate.color = Color.Lerp(_plateIdle, new Color(PulseColor.r, PulseColor.g, PulseColor.b, 0.55f), k * 0.6f);
+            }
         }
     }
 
@@ -245,9 +276,6 @@ public class HarvestUI : MonoBehaviour
 
         switch (hint)
         {
-            case HarvestHint.Available:
-                _hint.Show("Hold [Space] to harvest");
-                break;
             case HarvestHint.Paused:
                 _hint.Show("Look toward the bush to keep harvesting");
                 break;

@@ -11,6 +11,8 @@ public class AimCrosshair : MonoBehaviour
     private const float BarThickness = 1.5f;
     private const float Gap = 5f;
     private const float Outline = 1f;
+    public const float RingInner = 0.72f, RingOuter = 0.96f;          // the ring sprite's radii as fractions of its half size (the instruction texts draw the same ring: ArrowGlyph)
+    public static Color RingColor = new Color(0.36f, 0.62f, 0.95f);   // the ring's colour (the selection colour): set when the crosshair is built
 
     private HarvestManager _harvest;
     private SessionConfig _config;
@@ -32,6 +34,7 @@ public class AimCrosshair : MonoBehaviour
         var crosshair = go.AddComponent<AimCrosshair>();
         crosshair._harvest = harvest;
         crosshair._config = config;
+        RingColor = config.RimSelectedColor;
         var shown = new GameObject("Bars", typeof(RectTransform));          // what is switched on and off (this object keeps running Update)
         shown.transform.SetParent(go.transform, false);
         crosshair._root = shown.GetComponent<RectTransform>();
@@ -110,7 +113,7 @@ public class AimCrosshair : MonoBehaviour
         const int size = 256;
         var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
         var pixels = new Color32[size * size];
-        const float inner = 0.72f, outer = 0.96f, edge = 0.012f;
+        const float inner = RingInner, outer = RingOuter, edge = 0.012f;
         for (int y = 0; y < size; y++)
         {
             for (int x = 0; x < size; x++)

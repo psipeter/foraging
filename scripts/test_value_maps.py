@@ -127,15 +127,6 @@ def test_the_proxies_of_a_flat_map_are_its_value_and_the_fruit_pay_follows_the_r
     assert half > 0.5                                                              # the clamp at 0 lifts the mean of a poor bush
 
 
-@pytest.mark.parametrize("proxy", ["mean_bush_value", "median_bush_value", "mean_fruit_pay", "q90_bush_value"])
-def test_the_gain_makes_a_proxy_equal_its_target_and_scales_the_map(proxy):
-    base = vm.nonseparable(2)
-    m = vm.solve_gain(base, proxy, 1.7)
-    assert vm.map_proxies(m)[proxy] == pytest.approx(1.7, rel=0.011) and m.bumps == base.bumps and m.equaliser["value"] > 0
-    with pytest.raises(ValueError, match="outside"):
-        vm.solve_gain(base, proxy, 1e4)
-
-
 def test_calibrate_map_finds_a_map_with_the_stated_sparsity_and_complexity_and_says_when_there_is_none(monkeypatch):
     monkeypatch.setitem(vm.SEARCH, "de_maxiter", 25)
     monkeypatch.setitem(vm.SEARCH, "nm_maxiter", 60)

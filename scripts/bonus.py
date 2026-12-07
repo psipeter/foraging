@@ -7,9 +7,9 @@ automatically: this lists and computes, the person pays through Prolific.
     ./venv/bin/python scripts/bonus.py sheet [--out DIR] [--idle-minutes 60]   # participants.csv, approve.txt, bonus.txt (ids one per line; `id,amount`) for the bulk approve and bonus
     ./venv/bin/python scripts/bonus.py mark-paid <Prolific ID> ...  # record that these were paid (the ledger ForagingData/bonus_paid.csv), so compute leaves them out
 
-The rule (the menu's payment fields of each study's ExperimentConfig asset): the first study's fixed payment is what Prolific approves automatically, so it is
-not in the bonus; its points pay `paymentBonus` dollars per `paymentBonusPoints`. Every other study the participant finished pays its `paymentFinish` plus
-the same rate on its points. Only runs finished before `cashed_out_at` count, and only completed non-practice sessions (foraging plus selection points). A
+The rule (the menu's payment fields of each experiment's ExperimentConfig asset): the first experiment (the tutorial, $1.50 fixed) is what Prolific approves automatically, so it is
+not in the bonus (and, a practice, has no points). Every other experiment the participant finished pays its `paymentFinish` (0 now) plus `paymentBonus` dollars per `paymentBonusPoints`
+(0.05 per 100) on its points. Only runs finished before `cashed_out_at` count, and only completed non-practice sessions (foraging plus selection points). A
 participant with no Prolific session id is listed without a submission id (Prolific's bonus box wants the session/submission id, not the participant id).
 """
 
@@ -27,7 +27,7 @@ import human_data
 from world import PROJECT_ROOT
 
 ASSETS = PROJECT_ROOT / "Assets" / "ScriptableObjects" / "Experiments"
-FIRST_STUDY = "PCX"                                  # its fixed payment is Prolific's automatic one
+FIRST_STUDY = "TUT"                                  # the tutorial: its fixed payment ($1.50) is Prolific's automatic one (PI, 2026-12-04; it was PCX)
 LEDGER = "bonus_paid.csv"
 
 
@@ -148,10 +148,10 @@ def main(argv=None):
     c = sub.add_parser("compute")
     c.add_argument("--out", help="write the table as CSV here (the Prolific bulk file goes beside it, <out>.prolific.csv)")
     c.add_argument("--include-paid", action="store_true")
-    c.add_argument("--studies", nargs="*", default=["PCX", "PSC", "PSP"], help="the studies that pay (the first one's fixed payment is Prolific's)")
+    c.add_argument("--studies", nargs="*", default=["TUT", "PCX", "PSC"], help="the experiments in menu order (the first one's fixed payment is Prolific's; the others pay their points)")
     h = sub.add_parser("sheet", help="the approval and bonus table, and the two Prolific bulk files")
     h.add_argument("--out", help="folder for the files (default <root>/payments)")
-    h.add_argument("--studies", nargs="*", default=["PCX", "PSC", "PSP"])
+    h.add_argument("--studies", nargs="*", default=["TUT", "PCX", "PSC"])
     h.add_argument("--force", action="store_true", help="write approve.txt and bonus.txt even when someone is still playing or the download is old")
     h.add_argument("--idle-minutes", type=float, default=IDLE_MINUTES, help="not cashed out and no server write for this long = stopped (default %d)" % IDLE_MINUTES)
     m = sub.add_parser("mark-paid")

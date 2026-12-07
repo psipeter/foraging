@@ -28,6 +28,6 @@ MonoBehaviour:
   countsTowardTotal: 1
   estimatedMinutes: 0
   typicalPoints: 0
-  paymentFinish: 3
-  paymentBonus: 0.03
+  paymentFinish: 0
+  paymentBonus: 0.05
   paymentBonusPoints: 100

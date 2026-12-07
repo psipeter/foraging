@@ -2,12 +2,12 @@
  "code": "TUT",
  "session": "FOR_S1",
  "duration": 120,
- "note": "The baseline of TUT: FOR's additive rung (a Gaussian in the corner, stretched 2:1 along shape so that colour dominates; its mirror, shape dominant, is the other counterbalance group's: scripts/counterbalance.py), Gini 0.4, 5 s between patches (PI, 2026-11-18), in the corner where shape pays more when LOWER (so the practice does not teach FOR's direction). Round until 2026-12-02.",
+ "note": "The tutorial's two sessions (PI, 2026-12-04). Cell 1 (S1): FOR's additive rung, a Gaussian in the corner where shape pays more when LOWER and colour when higher, stretched 2:1 along shape so that colour dominates (its mirror, shape dominant, is the other counterbalance group's: scripts/counterbalance.py), Gini 0.5, 5 s between patches. Cell 2 (S2, 3 minutes): the same shape in the opposite corner (shape higher, colour lower) with the opposite feature stretched (2:1 along colour, so shape dominates), Gini 0.5. (The best bush of each session is worth 6, gain 1: 2026-12-04.)",
  "cells": [
   {
    "id": 1,
    "class": "additive",
-   "gini": 0.4,
+   "gini": 0.5,
    "travel_time": 5.0,
    "corner": [
     0,
@@ -15,6 +15,19 @@
    ],
    "aspect": 2.0,
    "world_seed": 9102
+  },
+  {
+   "id": 2,
+   "class": "additive",
+   "gini": 0.5,
+   "travel_time": 5.0,
+   "corner": [
+    1,
+    0
+   ],
+   "aspect": 0.5,
+   "world_seed": 9182,
+   "duration": 180
   }
  ]
 }
