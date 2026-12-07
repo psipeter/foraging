@@ -11,7 +11,7 @@ import factors
 import value_maps
 from design import Instance
 from design import FOR
-from design.common import score_bar_fields
+from design.common import BONUS_PER_100_POINTS, score_bar_fields
 
 SELECTION_LAST_SECONDS = 10.0          # SessionConfig.selectionLastSeconds: no scheduled selection starts in the last seconds
 
@@ -40,7 +40,7 @@ def instances_of(code, data=None, mirrors=None):
         for kind, valuemap in (("S", base), ("M", base.transposed())) if mirrors else (("S", base),):
             fields = FOR._fields({"tileRadius": s["tile_radius"]}, c["world_seed"], valuemap)
             session_fields = {"sessionDuration": float(c.get("duration", FOR.SECONDS)), "instructionsFile": f"Experiments/{code}/instructions_S{n}.txt", "isPractice": False, "crosshairRadius": FOR.CROSSHAIR_RADIUS,
-                              "crosshairRingSizeDeg": FOR.CROSSHAIR_RING_DEG, **FOR.FEEDBACK_FIELDS, "rewardFeedbackMax": float(c["feedback_max"]), **FOR.SELECTION_FIELDS, **{k: v for k, v in FOR.DENSE_SELECTION_FIELDS.items() if not k.startswith("selectionTimes")}, **schedule, **FOR.CONTROLS_FIELDS, **score_bar_fields(f"{code}_{kind}{n}")}
+                              "crosshairRingSizeDeg": FOR.CROSSHAIR_RING_DEG, **FOR.FEEDBACK_FIELDS, "rewardFeedbackMax": float(c["feedback_max"]), **FOR.SELECTION_FIELDS, **{k: v for k, v in FOR.DENSE_SELECTION_FIELDS.items() if not k.startswith("selectionTimes")}, **schedule, **FOR.CONTROLS_FIELDS, "scoreMoneyPer100Points": BONUS_PER_100_POINTS, **score_bar_fields(f"{code}_{kind}{n}")}
             design = {"experiment": code, "index": n, "cell": c["id"], "knobs": c["knobs"], "nuisance_draw": c["draw"], "world_seed": c["world_seed"], "calibrator": c["calibrator"], "transposed": kind == "M",
                       **valuemap.describe()}
             out.append(Instance(f"{code}_{kind}{n}", fields, session_fields, design))

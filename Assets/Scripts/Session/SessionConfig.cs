@@ -183,14 +183,16 @@ public class SessionConfig : ScriptableObject
     [SerializeField] private string scoreCaptionForaging = "";
     [SerializeField] private string scoreCaptionSelection = "";
     [SerializeField] private string scoreNote = "";
-    [Tooltip("The end screen's score bar (the tutorial's timed lesson): benchmark scores drawn as labelled arrows under a bar filled to the participant's foraging points (UI/ScoreScreen.cs). Empty = no bar. The marks and labels go together by index.")]
+    [Tooltip("The end screen's star rating (UI/ScoreScreen.cs): the two benchmark scores, [0] the unselective forager and [1] the ideal forager (foraging plus selection points). Empty = no stars. 1 star below the first mark; then a star at the first mark and one every scoreStarStep of the gap up to the second (rounded to scoreStarRounding).")]
     [SerializeField] private float[] scoreBarMarks = new float[0];
-    [Tooltip("A money equivalent shown under the end screen's combined score: this many dollars per 100 points (0 = none). A placeholder until the score-to-pay conversion is decided; a practice session pays nothing whatever it shows.")]
+    [Tooltip("A money equivalent shown under the end screen's combined score: this many dollars per 100 points (0 = none). A practice session pays nothing whatever it shows.")]
     [SerializeField] private float scoreMoneyPer100Points = 0f;
-    [Tooltip("A line of text under the score bar (empty = none, its space is still kept): a hint on the performance. Not filled in yet.")]
-    [SerializeField] private string scoreHint = "";
-    [Tooltip("The labels of scoreBarMarks, one each.")]
-    [SerializeField] private string[] scoreBarLabels = new string[0];
+    [Tooltip("The hint under the stars, one per star count (1 to 5). {more} = the percent the points are above the first mark, {pct} = the percent of the second mark.")]
+    [SerializeField] private string[] scoreStarHints = new string[0];
+    [Tooltip("Stars 2 to 5 start at the first mark and then every this fraction of the gap to the second mark (0.25: stars at 0, 25, 50 and 75 percent of the gap).")]
+    [SerializeField] private float scoreStarStep = 0.25f;
+    [Tooltip("The star thresholds shown and applied are rounded to a multiple of this many points.")]
+    [SerializeField] private float scoreStarRounding = 50f;
     [Tooltip("true: releasing the mouse (Escape) pauses the game behind \"click to continue\" (the clock stops) and the tutorial offers the pause. false (the default): nothing is offered; releasing the mouse shows a warning screen while the game and the clock keep running, and a tab left for more than awayThresholdSeconds is caught up on return (AwayCatchUp).")]
     [SerializeField] private bool allowPause = false;
     [Tooltip("A gap this long (seconds) between two frames while the game runs, with allowPause off, is time the participant was away (a hidden tab): on their return click the session clock is fast-forwarded by it.")]
@@ -568,9 +570,10 @@ public class SessionConfig : ScriptableObject
     public string ScoreCaptionSelection => scoreCaptionSelection;
     public string ScoreNote => scoreNote;
     public float ScoreMoneyPer100Points => scoreMoneyPer100Points;
-    public string ScoreHint => scoreHint;
+    public string[] ScoreStarHints => scoreStarHints ?? new string[0];
+    public float ScoreStarStep => scoreStarStep;
+    public float ScoreStarRounding => scoreStarRounding;
     public float[] ScoreBarMarks => scoreBarMarks ?? new float[0];
-    public string[] ScoreBarLabels => scoreBarLabels ?? new string[0];
 
     // A copy for a reduced run (RunModes.Short; never the asset itself, which would be saved into the file): a session lasts `factor` of its length.
     // The copy keeps the asset's name, which names the world file.

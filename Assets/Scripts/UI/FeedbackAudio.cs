@@ -13,14 +13,18 @@ public class FeedbackAudio : MonoBehaviour
         StagePick,
         StageUnpick,
         SelectionDone,
-        PopupOpen
+        PopupOpen,
+        StarTail,
+        StarFifth,
+        StarThump
     }
 
     public SessionConfig sessionConfig;
 
     private const int SampleRate = 44100;
-    private const int VoiceCount = 4;
+    private const int VoiceCount = 12;          // the end screen's star tails ring over one another
     private const float PickToneHz = 440f;
+    private static readonly float[] StarSemitones = { 0f, 2f, 4f, 7f, 12f };          // the five stars climb a major pentatonic scale (A, B, C#, E, A) inside the bush tones' octave (PI, 2026-12-07)
 
     private readonly Dictionary<Cue, AudioClip> _clips = new Dictionary<Cue, AudioClip>();
     private AudioSource[] _voices;
@@ -47,6 +51,7 @@ public class FeedbackAudio : MonoBehaviour
         SelectionBreak.OnSetScored += HandleSetScored;
         SelectionStage.OnClicked += HandleStageClicked;
         InstructionsScreen.OnOpened += HandlePopupOpened;
+        ScoreScreen.OnStarShown += HandleStarShown;
     }
 
     private void OnDisable()
@@ -56,6 +61,7 @@ public class FeedbackAudio : MonoBehaviour
         SelectionBreak.OnSetScored -= HandleSetScored;
         SelectionStage.OnClicked -= HandleStageClicked;
         InstructionsScreen.OnOpened -= HandlePopupOpened;
+        ScoreScreen.OnStarShown -= HandleStarShown;
     }
 
     // The selection set was scored: one chime, always the same (it says the set is done, not how it went).
@@ -68,6 +74,21 @@ public class FeedbackAudio : MonoBehaviour
     private void HandleStageClicked(bool picked)
     {
         Play(picked ? Cue.StagePick : Cue.StageUnpick, 1f, 0.55f);
+    }
+
+    // A star of the end screen's rating fills (PI, 2026-12-07): the fruit blip at the star's note of a major pentatonic scale inside the bush tones' octave (440 to 880 Hz, scaled with pitchSemitoneRange),
+    // with a soft tail that rings on, so the notes of the run stack into a chord; the fifth star adds a fifth above and a low thump.
+    private void HandleStarShown(int star)
+    {
+        float range = sessionConfig != null ? sessionConfig.PitchSemitoneRange : 12f;
+        float pitch = Mathf.Pow(2f, StarSemitones[star] * (range / 12f) / 12f);
+        Play(Cue.FruitPick, pitch);
+        Play(Cue.StarTail, pitch, 0.4f);
+        if (star == StarSemitones.Length - 1)
+        {
+            Play(Cue.StarFifth, pitch, 0.25f);
+            Play(Cue.StarThump, 1f, 0.9f);
+        }
     }
 
     // An instruction popup opens: one quiet pip, the same for every popup.
@@ -157,6 +178,11 @@ public class FeedbackAudio : MonoBehaviour
         // Popup open: a single soft, low pip (a sine and a quiet fifth above, fast decay): short, quiet and unlike the reward cues.
         _clips[Cue.PopupOpen] = Synthesize("PopupOpen", 0.14f, (t) =>
             (Mathf.Sin(2f * Mathf.PI * 440f * t) + 0.2f * Mathf.Sin(2f * Mathf.PI * 660f * t)) * Mathf.Exp(-t * 30f));
+
+        // The end screen's star tails: a sine with a quiet octave that rings on for about 2.4 s (PI, 2026-12-07; slightly shorter than first mocked), a fifth above with a longer ring for the fifth star, and a low soft thump.
+        _clips[Cue.StarTail] = Synthesize("StarTail", 2.4f, (t) => (Mathf.Sin(2f * Mathf.PI * PickToneHz * t) + 0.3f * Mathf.Sin(2f * Mathf.PI * 2f * PickToneHz * t)) * Mathf.Exp(-t * 2.8f));
+        _clips[Cue.StarFifth] = Synthesize("StarFifth", 2.4f, (t) => Mathf.Sin(2f * Mathf.PI * PickToneHz * 1.5f * t) * Mathf.Exp(-t * 2f));
+        _clips[Cue.StarThump] = Synthesize("StarThump", 0.25f, (t) => Mathf.Sin(2f * Mathf.PI * 110f * t) * Mathf.Exp(-t * 16f));
 
         // Exhausted: two soft rising chime notes.
         _clips[Cue.BushExhausted] = Synthesize("BushExhausted", 0.55f, (t) =>

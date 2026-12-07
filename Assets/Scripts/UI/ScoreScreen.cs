@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -9,20 +10,28 @@ public class ScoreScreen : MonoBehaviour
 {
     private const float DegreesPerSecond = 3.5f;
 
+    public static event System.Action<int> OnStarShown;          // a star filled (0 to 4): the feedback audio plays the fruit blip at the pitch of that star's share of the reward range
 
-    private TextMeshProUGUI _total, _selection, _foragingText, _barNumber, _money;
-    private CanvasGroup _benchmarks;
+
+    private TextMeshProUGUI _total, _selection, _foragingText, _totalLabel;
+    private CanvasGroup _hint;
     private float _moneyPer100;
-    private RectTransform _barFill;
-    private float _barLeft, _barWidth, _barFraction, _barY;
     private float _foraging, _selectionPoints;
+    private RectTransform[] _starGroups;
+    private Image[] _starFills;
+    private TextMeshProUGUI[] _starScores;
+    private bool[] _popped;
+    private Image _flash;
+    private float _starsY;
+    private StarPlan _plan;
+    private bool _hasStars;
     private CanvasGroup _scrimGroup, _panelGroup;
     private RectTransform _panelRect;
     private Vector2 _panelHome;
 
     // `foraging` and `selection` are the two parts of the session's points. With `split` (a session that has selections) the total is shown in the middle with the two parts
     // smaller on either side, and after a moment the three count up together from zero (the selection points stay hidden until now). `config` (optional) supplies the captions under
-    // the foraging and the selection points and a note centred under the total (SessionConfig.scoreCaption*, scoreNote).
+    // the foraging and the selection points and a note centred under the total (SessionConfig.scoreCaption*, scoreNote), and the star rating (SessionConfig.scoreBar*, scoreStar*).
     public static ScoreScreen Show(string partLabel, float foraging, float selection, bool split, string prompt, CameraController camera, SessionConfig config = null)
     {
         Canvas canvas = UiStyle.Canvas("ScoreScreen", null, 4100);
@@ -47,17 +56,17 @@ public class ScoreScreen : MonoBehaviour
         _foraging = foraging;
         _selectionPoints = selection;
         string note = split && config != null ? config.ScoreNote : "";
-        bool bar = split && config != null && config.ScoreBarMarks.Length > 0;
-        // Every item is placed from the panel's top edge (the top stays put) or, for the prompt, from its bottom edge, so a note or the score bar only makes the panel taller.
+        _hasStars = split && config != null && config.ScoreBarMarks.Length >= 2;
+        // Every item is placed from the panel's top edge (the top stays put) or, for the prompt, from its bottom edge, so a note or the stars only make the panel taller.
         _moneyPer100 = split && config != null ? config.ScoreMoneyPer100Points : 0f;
-        float moneyShift = _moneyPer100 > 0f ? 34f : 0f;                           // the money line under the total pushes the note or the bar down
-        BarPlan plan = bar ? PlanBar(foraging + selection, config, moneyShift) : default;
-        float ruleFromTop = bar ? plan.RuleFromTop : (note.Length > 0 ? 435f : 335f) + moneyShift;
+        float moneyShift = _moneyPer100 > 0f ? 34f : 0f;                           // the label under the total ("points" / "bonus") pushes the note or the stars down
+        float starsY = 372f + (_moneyPer100 > 0f ? 14f : 0f);                                           // the stars' centre, from the panel's top
+        float ruleFromTop = _hasStars ? starsY + 229f + (_moneyPer100 > 0f ? DollarRow : 0f) : (note.Length > 0 ? 435f : 335f) + moneyShift;
         float height = ruleFromTop + 170f;
         float top = height / 2f;
         _scrimGroup = UiStyle.Image(canvas, "Scrim", new Color(0.04f, 0.05f, 0.07f, 0.34f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).gameObject.AddComponent<CanvasGroup>();
         _scrimGroup.blocksRaycasts = false;
-        _panelHome = new Vector2(0f, 330f + Mathf.Max(0f, height - 700f) * 0.45f - top);          // a tall panel (the score bar) also rises, so its bottom stays on the screen
+        _panelHome = new Vector2(0f, 330f + Mathf.Max(0f, height - 700f) * 0.45f - top);          // a tall panel (the stars) also rises, so its bottom stays on the screen
         Transform panel = UiStyle.Rounded(canvas, "Panel", UiStyle.Glass, _panelHome.x, _panelHome.y, 900f, height, UiStyle.PanelRadius).transform;
         _panelRect = (RectTransform)panel;
         _panelGroup = panel.gameObject.AddComponent<CanvasGroup>();
@@ -79,13 +88,14 @@ public class ScoreScreen : MonoBehaviour
 
         if (_moneyPer100 > 0f)
         {
-            _money = UiStyle.Text(panel, "Money", MoneyText(0f), 34f, TextAlignmentOptions.Center, 0f, top - 338f, 460f, 48f, UiStyle.PointsHighlight);
-            _money.font = UiStyle.DisplayFont;
+            _totalLabel = UiStyle.Eyebrow(panel, "points", 0f, top - 322f, 460f, TextAlignmentOptions.Center);          // the total cycles between points and the bonus in dollars (CycleTotal)
+            _totalLabel.color = UiStyle.Muted;
         }
 
-        if (bar)
+        if (_hasStars)
         {
-            BuildBar(panel, top, plan, foraging + selection, config);
+            _plan = PlanStars(foraging + selection, config);
+            BuildStars(panel, top - starsY, config);
         }
         else if (note.Length > 0)
         {
@@ -98,166 +108,408 @@ public class ScoreScreen : MonoBehaviour
         promptText.richText = true;
     }
 
-    // The score bar: 0 at the left, the right end a little past the best benchmark, filled to the session's points, foraging plus selection (the number inside the fill's end); the benchmarks are arrows with their labels
-    // above or below the bar, alternating from the left, a mark whose label would crowd the last one on its side going a row further out; under it all a line for a hint (SessionConfig.scoreHint,
-    // empty for now: the space is kept). The bar fills while the points count up (SetNumbers).
-    private const float BarWidth = 640f, BarHeight = 34f, RowStep = 62f, ArrowSpace = 36f, CrowdX = 120f;
+    // The star rating (PI, 2026-12-07): five stars, empty at first, each filling (a pop) as the counting points pass its threshold; under each its threshold; under the stars the two benchmarks
+    // (names left and right, with a line each); under those a hint on the rating, which fades in when the count ends. The thresholds are in StarPlan.
+    private const float StarSize = 72f, StarPitch = 132f, DollarRow = 30f;          // DollarRow: the room for the dollar value under each star's points, when the session has a money rate
+    private static readonly Color StarEmpty = new Color(1f, 1f, 1f, 0.16f);
+    private static Color StarPartial => new Color(UiStyle.PointsHighlight.r, UiStyle.PointsHighlight.g, UiStyle.PointsHighlight.b, 0.6f);          // a star still filling
+    private static readonly int[] SparkCount = { 4, 6, 8, 10, 14 };          // the sparkles of each star's pop: more for each star won
 
-    private struct BarPlan
+    private struct StarPlan
     {
-        public float End, RuleFromTop, BarFromTop;
-        public float[] X;
-        public bool[] Above;
-        public int[] Row;
+        public float[] Threshold;                 // the points at which star 1 to 5 appear (0, the first mark, then every scoreStarStep of the gap, rounded)
+        public int Stars;                         // the stars the final points earn
+        public float Points, First, Second;
+        public List<float> From, To, Seconds;     // the count-up's segments: from one star's threshold to the next, then to the final points
+        public List<bool> Last;
+        public float[] PopAt;                     // when (seconds into the count) each earned star appears
+        public float Total;
     }
 
-    private static BarPlan PlanBar(float points, SessionConfig config, float shift)
+    private static float RoundTo(float value, float step)
     {
-        float[] marks = config.ScoreBarMarks;
-        float best = 0f;
-        foreach (float m in marks)
+        return Mathf.Round(value / Mathf.Max(step, 1f)) * Mathf.Max(step, 1f);
+    }
+
+    // Star 1 always; star 2 at the first mark (the unselective forager); stars 3 to 5 one scoreStarStep of the gap further each. The count-up runs in segments of slowly
+    // lengthening duration (0.40 s, 0.47 s, ...) so the stars appear at steadily growing intervals whatever the thresholds' spacing; the last segment eases out.
+    private static StarPlan PlanStars(float points, SessionConfig config)
+    {
+        float first = config.ScoreBarMarks[0];
+        float second = Mathf.Max(config.ScoreBarMarks[1], first + 1f);
+        var plan = new StarPlan { Points = points, First = first, Second = second, Threshold = new float[5], From = new List<float>(), To = new List<float>(), Seconds = new List<float>(), Last = new List<bool>() };
+        for (int k = 1; k < 5; k++)
         {
-            best = Mathf.Max(best, m);
+            plan.Threshold[k] = RoundTo(first + (k - 1) * config.ScoreStarStep * (second - first), config.ScoreStarRounding);
         }
 
-        var plan = new BarPlan { End = Mathf.Ceil(Mathf.Max(best * 1.15f, points * 1.08f) / 10f) * 10f, X = new float[marks.Length], Above = new bool[marks.Length], Row = new int[marks.Length] };
-        var order = new System.Collections.Generic.List<int>();
-        for (int i = 0; i < marks.Length; i++)
+        plan.Stars = 1;
+        for (int k = 1; k < 5; k++)
         {
-            plan.X[i] = -BarWidth / 2f + BarWidth * Mathf.Clamp01(marks[i] / Mathf.Max(plan.End, 1f));
-            order.Add(i);
-        }
-
-        order.Sort((a, b) => marks[a].CompareTo(marks[b]));
-        float[] lastX = { float.NegativeInfinity, float.NegativeInfinity };      // below, above
-        int[] lastRow = { 1, 1 };
-        int rowsBelow = 0, rowsAbove = 0;
-        for (int rank = 0; rank < order.Count; rank++)
-        {
-            int i = order[rank];
-            bool above = rank % 2 == 1;
-            int side = above ? 1 : 0;
-            plan.Above[i] = above;
-            plan.Row[i] = plan.X[i] - lastX[side] < CrowdX ? 1 - lastRow[side] : 0;          // crowding the last label on this side: the other row
-            lastX[side] = plan.X[i];
-            lastRow[side] = plan.Row[i];
-            if (above)
+            if (points >= plan.Threshold[k])
             {
-                rowsAbove = Mathf.Max(rowsAbove, plan.Row[i] + 1);
-            }
-            else
-            {
-                rowsBelow = Mathf.Max(rowsBelow, plan.Row[i] + 1);
+                plan.Stars = k + 1;
             }
         }
 
-        float aboveSpace = rowsAbove > 0 ? ArrowSpace + (rowsAbove - 1) * RowStep + 52f : 0f;
-        float belowSpace = rowsBelow > 0 ? ArrowSpace + (rowsBelow - 1) * RowStep + 52f : 0f;
-        float barTop = 365f + shift + aboveSpace;                                  // from the panel's top: below the side captions of the points, with room for the labels above the bar
-        plan.BarFromTop = barTop + BarHeight / 2f;
-        plan.RuleFromTop = barTop + BarHeight + belowSpace + 70f;           // and the hint line's room (about 44) before the rule
+        var stops = new List<float> { 0f };
+        for (int k = 1; k < plan.Stars; k++)
+        {
+            stops.Add(plan.Threshold[k]);
+        }
+
+        if (points > stops[stops.Count - 1])
+        {
+            stops.Add(points);
+        }
+
+        float at = 0f;
+        var segmentStart = new List<float>();
+        for (int i = 0; i < stops.Count - 1; i++)
+        {
+            float seconds = 0.4f + 0.07f * i;
+            bool last = i == stops.Count - 2 && Mathf.Approximately(stops[i + 1], points);
+            if (last)
+            {
+                float room = (plan.Stars < 5 ? plan.Threshold[plan.Stars] : second) - stops[i];
+                seconds *= Mathf.Clamp((points - stops[i]) / Mathf.Max(room, 1f), 0.35f, 1f);
+            }
+
+            plan.From.Add(stops[i]);
+            plan.To.Add(stops[i + 1]);
+            plan.Seconds.Add(seconds);
+            plan.Last.Add(last);
+            segmentStart.Add(at);
+            at += seconds;
+        }
+
+        plan.Total = at;
+        plan.PopAt = new float[plan.Stars];
+        for (int k = 1; k < plan.Stars; k++)
+        {
+            plan.PopAt[k] = segmentStart[k - 1] + plan.Seconds[k - 1];
+        }
+
         return plan;
     }
 
-    private void BuildBar(Transform panel, float top, BarPlan plan, float points, SessionConfig config)
+    // The points shown `time` seconds into the count.
+    private static float PointsAt(StarPlan plan, float time)
     {
-        float[] marks = config.ScoreBarMarks;
-        string[] labels = config.ScoreBarLabels;
-        float y = top - plan.BarFromTop;
-        _barLeft = -BarWidth / 2f;
-        _barWidth = BarWidth;
-        _barY = y;
-        _barFraction = Mathf.Clamp01(points / Mathf.Max(plan.End, 1f));
-        UiStyle.Rounded(panel, "BarTrack", new Color(1f, 1f, 1f, 0.14f), 0f, y, BarWidth, BarHeight, BarHeight / 2f);
-        _barFill = UiStyle.Rounded(panel, "BarFill", UiStyle.PointsHighlight, _barLeft, y, 0f, BarHeight, BarHeight / 2f).rectTransform;
-        UiStyle.Text(panel, "BarZero", "0", 28f, TextAlignmentOptions.Right, _barLeft - 58f, y, 80f, 40f, UiStyle.Muted);
-        UiStyle.Text(panel, "BarEnd", $"{plan.End:F0}", 28f, TextAlignmentOptions.Left, -_barLeft + 58f, y, 80f, 40f, UiStyle.Muted);
-        _barNumber = UiStyle.Text(panel, "BarNumber", "0", 26f, TextAlignmentOptions.Right, _barLeft, y, 110f, 40f, BarInk);
-        _barNumber.font = UiStyle.DisplayFont;
-
-        var group = new GameObject("Benchmarks", typeof(RectTransform), typeof(CanvasGroup));          // the arrows and labels fade in after the points have counted up
-        group.transform.SetParent(panel, false);
-        UiStyle.Place((RectTransform)group.transform, 0f, 0f, 900f, 2f * top);
-        _benchmarks = group.GetComponent<CanvasGroup>();
-        _benchmarks.alpha = 0f;
-        Transform bench = group.transform;
-        for (int i = 0; i < marks.Length; i++)
+        float at = 0f;
+        for (int i = 0; i < plan.Seconds.Count; i++)
         {
-            float x = plan.X[i];
-            float dir = plan.Above[i] ? 1f : -1f;
-            float arrowY = y + dir * (BarHeight / 2f + 14f);
-            Image arrow = UiStyle.Rounded(bench, "Arrow", UiStyle.Ink, x, arrowY, 22f, 19f, 1f);
-            arrow.sprite = TriangleSprite();
-            arrow.type = UnityEngine.UI.Image.Type.Simple;
-            arrow.rectTransform.localRotation = Quaternion.Euler(0f, 0f, plan.Above[i] ? 180f : 0f);          // the arrow points at the bar
-            float near = arrowY + dir * 14f;                                      // the label's edge nearest the bar, in the row-0 position
-            float labelEdge = near + dir * plan.Row[i] * RowStep;
-            if (plan.Row[i] == 1)
+            if (time < at + plan.Seconds[i] || i == plan.Seconds.Count - 1)
             {
-                UiStyle.Rounded(bench, "Leader", new Color(1f, 1f, 1f, 0.35f), x, (arrowY + dir * 9f + labelEdge) / 2f, 2f, Mathf.Abs(labelEdge - arrowY - dir * 9f), 1f);
+                float u = Mathf.Clamp01((time - at) / plan.Seconds[i]);
+                if (plan.Last[i])
+                {
+                    u = 1f - (1f - u) * (1f - u);
+                }
+
+                return Mathf.Lerp(plan.From[i], plan.To[i], u);
             }
 
-            string text = i < labels.Length ? labels[i] : "";
-            TextMeshProUGUI label = UiStyle.Text(bench, "ArrowLabel", text, 21f, plan.Above[i] ? TextAlignmentOptions.Bottom : TextAlignmentOptions.Top, x, labelEdge + dir * 28f, plan.Row[i] == 1 ? 220f : 200f, 56f, UiStyle.Ink);
-            label.textWrappingMode = TextWrappingModes.Normal;
-            label.lineSpacing = -12f;
+            at += plan.Seconds[i];
         }
 
-        // the hint line, under the labels (SessionConfig.scoreHint; empty at this stage): its space is kept so a text can come without moving the rest
-        string hint = config.ScoreHint;
-        TextMeshProUGUI hintText = UiStyle.Text(panel, "Hint", UiStyle.Chips(hint ?? ""), 26f, TextAlignmentOptions.Center, 0f, top - plan.RuleFromTop + 34f, 780f, 44f, UiStyle.Muted);
-        hintText.richText = true;
-        SetBar(0f);
+        return 0f;
     }
 
-    private static readonly Color BarInk = new Color(0.10f, 0.11f, 0.14f);
-
-    private static Sprite _triangle;
-
-    // A white triangle pointing up (the benchmark arrows).
-    private static Sprite TriangleSprite()
+    private string HintText(SessionConfig config)
     {
-        if (_triangle != null)
+        string[] hints = config.ScoreStarHints;
+        if (_plan.Stars > hints.Length)
         {
-            return _triangle;
+            return "";
         }
 
-        const int size = 64;
+        int more = Mathf.RoundToInt(100f * (_plan.Points - _plan.First) / Mathf.Max(_plan.First, 1f));
+        int percent = Mathf.RoundToInt(100f * _plan.Points / _plan.Second);
+        return hints[_plan.Stars - 1].Replace("{more}", more.ToString()).Replace("{pct}", percent.ToString());
+    }
+
+    private void BuildStars(Transform panel, float y, SessionConfig config)
+    {
+        _starGroups = new RectTransform[5];
+        _starFills = new Image[5];
+        _starScores = new TextMeshProUGUI[5];
+        _popped = new bool[5];
+        _starsY = y;
+        Sprite star = StarSprite();
+        for (int k = 0; k < 5; k++)
+        {
+            float x = (k - 2) * StarPitch;
+            var holder = new GameObject("Star", typeof(RectTransform));          // the empty star and its fill, scaled and turned together by the pop
+            holder.transform.SetParent(panel, false);
+            _starGroups[k] = UiStyle.Place((RectTransform)holder.transform, x, y, StarSize, StarSize);
+            Image empty = UiStyle.Rounded(holder.transform, "StarEmpty", StarEmpty, 0f, 0f, StarSize, StarSize, 1f);
+            empty.sprite = star;
+            empty.type = Image.Type.Simple;
+            Image fill = UiStyle.Rounded(holder.transform, "StarFill", StarPartial, 0f, 0f, StarSize, StarSize, 1f);
+            fill.sprite = star;
+            fill.type = Image.Type.Filled;
+            fill.fillMethod = Image.FillMethod.Vertical;
+            fill.fillOrigin = (int)Image.OriginVertical.Bottom;
+            fill.fillAmount = 0f;
+            _starFills[k] = fill;
+            _starScores[k] = UiStyle.Text(panel, "StarScore", $"{_plan.Threshold[k]:F0}", 24f, TextAlignmentOptions.Center, x, y - 62f, 120f, 32f, UiStyle.Muted);
+            if (_moneyPer100 > 0f)
+            {
+                UiStyle.Text(panel, "StarDollars", $"${_plan.Threshold[k] * _moneyPer100 / 100f:F2}", 20f, TextAlignmentOptions.Center, x, y - 90f, 120f, 28f, new Color(UiStyle.PointsHighlight.r, UiStyle.PointsHighlight.g, UiStyle.PointsHighlight.b, 0.85f));          // what the star is worth
+            }
+        }
+
+        _flash = UiStyle.Rounded(panel, "Flash", new Color(UiStyle.PointsHighlight.r, UiStyle.PointsHighlight.g, UiStyle.PointsHighlight.b, 0f), 0f, 0f, _panelRect.sizeDelta.x, _panelRect.sizeDelta.y, UiStyle.PanelRadius);          // the finale's tint over the panel
+        _flash.transform.SetAsFirstSibling();
+        _flash.raycastTarget = false;
+
+        float down = _moneyPer100 > 0f ? DollarRow : 0f;
+
+        var group = new GameObject("Hint", typeof(RectTransform), typeof(CanvasGroup));          // fades in after the count
+        group.transform.SetParent(panel, false);
+        UiStyle.Place((RectTransform)group.transform, 0f, y - 150f - down, 780f, 90f);
+        _hint = group.GetComponent<CanvasGroup>();
+        _hint.alpha = 0f;
+        UiStyle.Rounded(group.transform, "HintBack", new Color(1f, 1f, 1f, 0.07f), 0f, 0f, 780f, 90f, 12f);
+        TextMeshProUGUI text = UiStyle.Text(group.transform, "HintText", UiStyle.Chips(HintText(config)), 22f, TextAlignmentOptions.Center, 0f, 0f, 740f, 86f, UiStyle.Ink);
+        text.richText = true;
+        text.textWrappingMode = TextWrappingModes.Normal;
+    }
+
+    private static Sprite _starSprite;
+
+    // A white five-pointed star (the rating), anti-aliased by 4 x 4 supersampling of a point-in-polygon test.
+    private static Sprite StarSprite()
+    {
+        if (_starSprite != null)
+        {
+            return _starSprite;
+        }
+
+        const int size = 128, sub = 4;
+        var corners = new Vector2[10];
+        for (int i = 0; i < 10; i++)
+        {
+            float radius = i % 2 == 0 ? 0.48f : 0.21f;
+            float angle = Mathf.Deg2Rad * (90f + 36f * i);
+            corners[i] = new Vector2(0.5f + radius * Mathf.Cos(angle), 0.5f + radius * Mathf.Sin(angle) - 0.02f);
+        }
+
         var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
         var pixels = new Color32[size * size];
         for (int y = 0; y < size; y++)
         {
             for (int x = 0; x < size; x++)
             {
-                float u = (x + 0.5f) / size, v = (y + 0.5f) / size;
-                float inside = (1f - v) - Mathf.Abs(2f * u - 1f);                // > 0 inside the triangle whose apex is at the top
-                pixels[y * size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(inside * size * 0.3f) * 255f));
+                int hits = 0;
+                for (int sy = 0; sy < sub; sy++)
+                {
+                    for (int sx = 0; sx < sub; sx++)
+                    {
+                        var p = new Vector2((x + (sx + 0.5f) / sub) / size, (y + (sy + 0.5f) / sub) / size);
+                        bool inside = false;
+                        for (int i = 0, j = 9; i < 10; j = i++)
+                        {
+                            if ((corners[i].y > p.y) != (corners[j].y > p.y) && p.x < (corners[j].x - corners[i].x) * (p.y - corners[i].y) / (corners[j].y - corners[i].y) + corners[i].x)
+                            {
+                                inside = !inside;
+                            }
+                        }
+
+                        hits += inside ? 1 : 0;
+                    }
+                }
+
+                pixels[y * size + x] = new Color32(255, 255, 255, (byte)(255 * hits / (sub * sub)));
             }
         }
 
         texture.SetPixels32(pixels);
         texture.Apply();
-        _triangle = Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f);
-        return _triangle;
+        _starSprite = Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f);
+        return _starSprite;
     }
 
-    private void SetBar(float fraction)
+    // While the points count, each star not yet won fills from the bottom with the share of its range passed (star 1 is won at once); the one the final points fall short of stays part full.
+    private void UpdateFills(float points)
     {
-        if (_barFill == null)
+        for (int k = 1; k < 5; k++)
         {
-            return;
+            if (!_popped[k])
+            {
+                _starFills[k].fillAmount = Mathf.Clamp01((points - _plan.Threshold[k - 1]) / Mathf.Max(_plan.Threshold[k] - _plan.Threshold[k - 1], 1f));
+            }
+        }
+    }
+
+    private static float Keyed(float u, float a, float b, float c, float d)
+    {
+        float Smooth(float x) { return Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(x)); }
+        return u < 0.35f ? Mathf.Lerp(a, b, Smooth(u / 0.35f)) : u < 0.7f ? Mathf.Lerp(b, c, Smooth((u - 0.35f) / 0.35f)) : Mathf.Lerp(c, d, Smooth((u - 0.7f) / 0.3f));
+    }
+
+    // A won star appears white-hot, grows to 1.75 times its size with a wobble and settles; a ring and sparkles leave it, the label under it lights up; the fifth star starts the finale.
+    private IEnumerator PopStar(int k)
+    {
+        _popped[k] = true;
+        Image fill = _starFills[k];
+        fill.fillAmount = 1f;
+        _starScores[k].color = UiStyle.Ink;
+        OnStarShown?.Invoke(k);
+        Vector2 at = _starGroups[k].anchoredPosition;
+        StartCoroutine(Ring(at));
+        for (int i = 0; i < SparkCount[k]; i++)
+        {
+            StartCoroutine(Spark(at, (i + Random.value * 0.4f) / SparkCount[k] * Mathf.PI * 2f, 56f + Random.value * (38f + 9f * k)));
         }
 
-        float width = _barWidth * _barFraction * fraction;
-        float drawn = Mathf.Max(width, BarHeight);
-        _barFill.gameObject.SetActive(width > BarHeight * 0.5f);
-        _barFill.sizeDelta = new Vector2(drawn, BarHeight);
-        _barFill.anchoredPosition = new Vector2(_barLeft + drawn / 2f, _barY);
-        bool inside = drawn >= 96f;                       // the number fits inside the fill's end; a short fill has it just outside, in the fill's colour
-        _barNumber.alignment = inside ? TextAlignmentOptions.Right : TextAlignmentOptions.Left;
-        _barNumber.color = inside ? BarInk : UiStyle.PointsHighlight;
-        _barNumber.rectTransform.anchoredPosition = new Vector2(inside ? _barLeft + drawn - 14f - 55f : _barLeft + drawn + 10f + 55f, _barY);
-        _barNumber.text = $"{(_foraging + _selectionPoints) * fraction:F0}";
+        if (k == 4)
+        {
+            StartCoroutine(Finale());
+        }
+
+        const float seconds = 0.42f;
+        RectTransform group = _starGroups[k];
+        for (float e = 0f; e < seconds; e += Time.unscaledDeltaTime)
+        {
+            float u = e / seconds;
+            group.localScale = Vector3.one * Keyed(u, 0.6f, 1.75f, 0.93f, 1f);
+            group.localRotation = Quaternion.Euler(0f, 0f, Keyed(u, -14f, 9f, -4f, 0f));
+            fill.color = Color.Lerp(Color.white, UiStyle.PointsHighlight, Mathf.Clamp01(e / 0.15f));
+            yield return null;
+        }
+
+        group.localScale = Vector3.one;
+        group.localRotation = Quaternion.identity;
+        fill.color = UiStyle.PointsHighlight;
+    }
+
+    private static Sprite _ringSprite;
+
+    private static Sprite RingSprite()
+    {
+        if (_ringSprite != null)
+        {
+            return _ringSprite;
+        }
+
+        const int size = 128;
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+        var pixels = new Color32[size * size];
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float r = Vector2.Distance(new Vector2((x + 0.5f) / size, (y + 0.5f) / size), new Vector2(0.5f, 0.5f));
+                float alpha = Mathf.Clamp01((0.5f - r) * size) * Mathf.Clamp01((r - 0.42f) * size);          // a ring of width 0.08, anti-aliased at both edges
+                pixels[y * size + x] = new Color32(255, 255, 255, (byte)(255f * alpha));
+            }
+        }
+
+        texture.SetPixels32(pixels);
+        texture.Apply();
+        _ringSprite = Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f);
+        return _ringSprite;
+    }
+
+    // A ring grows from a won star and fades.
+    private IEnumerator Ring(Vector2 at)
+    {
+        Image ring = UiStyle.Rounded(_panelRect, "Halo", UiStyle.PointsHighlight, at.x, at.y, StarSize, StarSize, 1f);
+        ring.sprite = RingSprite();
+        ring.type = Image.Type.Simple;
+        ring.raycastTarget = false;
+        const float seconds = 0.52f;
+        for (float e = 0f; e < seconds; e += Time.unscaledDeltaTime)
+        {
+            float u = e / seconds;
+            ring.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.7f, 2.3f, 1f - (1f - u) * (1f - u));
+            ring.color = new Color(UiStyle.PointsHighlight.r, UiStyle.PointsHighlight.g, UiStyle.PointsHighlight.b, 0.9f * (1f - u));
+            yield return null;
+        }
+
+        Destroy(ring.gameObject);
+    }
+
+    // One sparkle flies out of a won star in `angle` for `distance` and shrinks away.
+    private IEnumerator Spark(Vector2 at, float angle, float distance)
+    {
+        float size = 6f + Random.value * 7f;
+        Color[] colours = { UiStyle.PointsHighlight, new Color(1f, 0.9f, 0.5f), Color.white };
+        Color colour = colours[Random.Range(0, colours.Length)];
+        Image dot = UiStyle.Rounded(_panelRect, "Spark", colour, at.x, at.y, size, size, size / 2f);
+        dot.raycastTarget = false;
+        float seconds = 0.52f + Random.value * 0.22f;
+        var direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+        for (float e = 0f; e < seconds; e += Time.unscaledDeltaTime)
+        {
+            float u = e / seconds, out3 = 1f - (1f - u) * (1f - u) * (1f - u);
+            dot.rectTransform.anchoredPosition = at + direction * distance * out3;
+            dot.rectTransform.localScale = Vector3.one * Mathf.Lerp(1f, 0.2f, u);
+            dot.color = new Color(colour.r, colour.g, colour.b, 1f - u);
+            yield return null;
+        }
+
+        Destroy(dot.gameObject);
+    }
+
+    // The fifth star: the five stars pulse left to right, the panel is tinted for a moment and confetti falls from the row.
+    private IEnumerator Finale()
+    {
+        for (int k = 0; k < 5; k++)
+        {
+            StartCoroutine(Pulse(k, k * 0.07f));
+        }
+
+        for (int i = 0; i < 26; i++)
+        {
+            StartCoroutine(Confetti(i));
+        }
+
+        const float seconds = 0.65f;
+        for (float e = 0f; e < seconds; e += Time.unscaledDeltaTime)
+        {
+            _flash.color = new Color(UiStyle.PointsHighlight.r, UiStyle.PointsHighlight.g, UiStyle.PointsHighlight.b, 0.2f * (1f - e / seconds));
+            yield return null;
+        }
+
+        _flash.color = new Color(UiStyle.PointsHighlight.r, UiStyle.PointsHighlight.g, UiStyle.PointsHighlight.b, 0f);
+    }
+
+    private IEnumerator Pulse(int k, float delay)
+    {
+        yield return new WaitForSecondsRealtime(delay);
+        const float seconds = 0.3f;
+        for (float e = 0f; e < seconds; e += Time.unscaledDeltaTime)
+        {
+            _starGroups[k].localScale = Vector3.one * (1f + 0.28f * Mathf.Sin(Mathf.PI * e / seconds));
+            yield return null;
+        }
+
+        _starGroups[k].localScale = Vector3.one;
+    }
+
+    // One piece of confetti falls from the star row, drifting, turning and fading.
+    private IEnumerator Confetti(int i)
+    {
+        Color[] colours = { UiStyle.PointsHighlight, UiStyle.SelectionTint, UiStyle.ForagingTint, Color.white };
+        float width = 5f * StarPitch, w = 6f + Random.value * 6f;
+        Vector2 at = new Vector2((Random.value - 0.5f) * width, _starsY + 40f);
+        Image piece = UiStyle.Rounded(_panelRect, "Confetti", colours[i % colours.Length], at.x, at.y, w, w * 1.6f, 1f);
+        piece.raycastTarget = false;
+        yield return new WaitForSecondsRealtime(Random.value * 0.15f);
+        float seconds = 0.9f + Random.value * 0.6f, fall = 105f + Random.value * 105f, drift = (Random.value - 0.5f) * 90f, turn = Random.value * 540f;
+        for (float e = 0f; e < seconds; e += Time.unscaledDeltaTime)
+        {
+            float u = e / seconds;
+            piece.rectTransform.anchoredPosition = at + new Vector2(drift * u, -fall * u * u);
+            piece.rectTransform.localRotation = Quaternion.Euler(0f, 0f, turn * u);
+            piece.color = new Color(piece.color.r, piece.color.g, piece.color.b, 1f - u);
+            yield return null;
+        }
+
+        Destroy(piece.gameObject);
     }
 
     // The scrim and panel fade in while the panel rises and grows a little, as an instruction popup does.
@@ -284,19 +536,48 @@ public class ScoreScreen : MonoBehaviour
         caption.textWrappingMode = TextWrappingModes.Normal;
     }
 
-    // The foraging points, the selection points and the total count up together from zero (ease-out); the total punches when they land.
+    // The foraging points, the selection points and the total count up together from zero; the total punches when they land. With stars the count runs along the star plan (the first star
+    // appears at once, the others as the points pass their thresholds); otherwise it is one ease-out.
     private IEnumerator CountUp()
     {
         const float delay = 0.8f, seconds = 1.4f;
         yield return new WaitForSecondsRealtime(delay);
-        float elapsed = 0f;
-        while (elapsed < seconds)
+        float total = _foraging + _selectionPoints;
+        if (_hasStars)
         {
-            elapsed += Time.unscaledDeltaTime;
-            float t = Mathf.Clamp01(elapsed / seconds);
-            float eased = 1f - (1f - t) * (1f - t) * (1f - t);
-            SetNumbers(eased);
-            yield return null;
+            int shown = -1;
+            for (float elapsed = 0f; elapsed < _plan.Total; elapsed += Time.unscaledDeltaTime)
+            {
+                float shownPoints = PointsAt(_plan, elapsed);
+                SetNumbers(total > 0f ? shownPoints / total : 1f);
+                UpdateFills(shownPoints);
+                while (shown + 1 < _plan.Stars && elapsed >= _plan.PopAt[shown + 1])
+                {
+                    shown++;
+                    StartCoroutine(PopStar(shown));
+                }
+
+                yield return null;
+            }
+
+            while (shown + 1 < _plan.Stars)
+            {
+                shown++;
+                StartCoroutine(PopStar(shown));
+            }
+
+            UpdateFills(total);
+        }
+        else
+        {
+            float elapsed = 0f;
+            while (elapsed < seconds)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                float t = Mathf.Clamp01(elapsed / seconds);
+                SetNumbers(1f - (1f - t) * (1f - t) * (1f - t));
+                yield return null;
+            }
         }
 
         SetNumbers(1f);
@@ -308,22 +589,59 @@ public class ScoreScreen : MonoBehaviour
         }
 
         rect.localScale = Vector3.one;
-        if (_benchmarks != null)
+        if (_totalLabel != null)
+        {
+            StartCoroutine(CycleTotal());
+        }
+
+        if (_hint != null)
         {
             yield return new WaitForSecondsRealtime(0.25f);
             for (float e = 0f; e < 0.6f; e += Time.unscaledDeltaTime)
             {
-                _benchmarks.alpha = Mathf.SmoothStep(0f, 1f, e / 0.6f);
+                _hint.alpha = Mathf.SmoothStep(0f, 1f, e / 0.6f);
                 yield return null;
             }
 
-            _benchmarks.alpha = 1f;
+            _hint.alpha = 1f;
         }
     }
 
-    private string MoneyText(float points)
+    // With a money rate the big total alternates between the points and the bonus in dollars (PI, 2026-12-07): every CycleSeconds it flips about its horizontal axis, the label under it
+    // ("points", "bonus") and its colour changing at the middle of the flip. Starts when the count ends.
+    private const float CycleSeconds = 2f, FlipSeconds = 0.12f;
+
+    private IEnumerator CycleTotal()
     {
-        return $"= ${points * _moneyPer100 / 100f:F2}";
+        Color pointsColour = _total.color;
+        float pointsSize = _total.fontSize;
+        float points = _foraging + _selectionPoints;
+        _total.textWrappingMode = TextWrappingModes.NoWrap;
+        bool dollars = false;
+        RectTransform rect = _total.rectTransform;
+        while (true)
+        {
+            yield return new WaitForSecondsRealtime(CycleSeconds);
+            for (float e = 0f; e < FlipSeconds; e += Time.unscaledDeltaTime)
+            {
+                rect.localScale = new Vector3(1f, 1f - e / FlipSeconds, 1f);
+                yield return null;
+            }
+
+            dollars = !dollars;
+            _total.text = dollars ? $"${points * _moneyPer100 / 100f:F2}" : $"{points:F0}";
+            _total.fontSize = Mathf.Min(pointsSize, 780f / _total.text.Length);          // a longer text gets a smaller size, so it stays on one line in the box
+            _total.color = dollars ? UiStyle.PointsHighlight : pointsColour;
+            _totalLabel.text = dollars ? "bonus" : "points";
+            _totalLabel.color = dollars ? UiStyle.PointsHighlight : UiStyle.Muted;
+            for (float e = 0f; e < FlipSeconds; e += Time.unscaledDeltaTime)
+            {
+                rect.localScale = new Vector3(1f, e / FlipSeconds, 1f);
+                yield return null;
+            }
+
+            rect.localScale = Vector3.one;
+        }
     }
 
     private void SetNumbers(float fraction)
@@ -331,12 +649,6 @@ public class ScoreScreen : MonoBehaviour
         _foragingText.text = $"{_foraging * fraction:F0}";
         _selection.text = $"{_selectionPoints * fraction:F0}";
         _total.text = $"{(_foraging + _selectionPoints) * fraction:F0}";
-        if (_money != null)
-        {
-            _money.text = MoneyText((_foraging + _selectionPoints) * fraction);
-        }
-
-        SetBar(fraction);
     }
 
     private IEnumerator Drift(CameraController camera)

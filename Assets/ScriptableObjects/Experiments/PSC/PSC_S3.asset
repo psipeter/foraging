@@ -104,11 +104,19 @@ MonoBehaviour:
   scoreBarMarks:
   - 922
   - 1790
-  scoreMoneyPer100Points: 0
-  scoreHint: 
-  scoreBarLabels:
-  - harvest everything
-  - perfect forager
+  scoreMoneyPer100Points: 0.05
+  scoreStarHints:
+  - You earned less than the unselective forager, who takes every nearby bush. To
+    improve, spend more time harvesting from nearby bushes.
+  - You matched the unselective forager, who takes every nearby bush. To improve,
+    be more discerning about which bushes you harvest.
+  - You earned {pct}% of the ideal forager's points. To improve, quickly learn how
+    color and shape affect points, then exploit your knowledge.
+  - You earned {pct}% of the ideal forager's points. To improve, forage more efficiently
+    and test more precisely.
+  - Great job! You earned {pct}% of the ideal forager's points.
+  scoreStarStep: 0.25
+  scoreStarRounding: 50
   allowPause: 0
   awayThresholdSeconds: 5
   controlsReminder: 'Mouse / Arrows: look. + / -: look sensitivity. W / S: walk.

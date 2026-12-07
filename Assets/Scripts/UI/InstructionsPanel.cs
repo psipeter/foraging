@@ -156,7 +156,7 @@ public class InstructionsPanel : MonoBehaviour
             _wasSelection = SelectionBreak.Active;
             if (_wasSelection)
             {
-                if (!_selectionBarDismissed)          // a participant who hid the bar in a selection does not get it again in the next ones
+                if (!_selectionBarDismissed && GameManager.CurrentSessionIndex == 0)          // shown at the selections of the first session only (PI, 2026-12-07); a participant who hid it earlier does not get it again
                 {
                     SetAutoShow(true, "auto");
                 }
