@@ -545,6 +545,21 @@ def test_without_a_registered_code_the_first_experiment_carries_the_dummy_code_i
         db.execute("update public.experiments set completion_code = 'CODE-TWO' where code = 'TWO'")
 
 
+def test_the_completion_code_can_be_moved_from_one_experiment_to_another(env):
+    db = env["db"]
+    database.register_experiment(db, "MVA", "A", sort_order=50, completion_code="CODE-A")
+    database.register_experiment(db, "MVB", "B", sort_order=51)
+    try:
+        database.register_experiment(db, "MVB", "B", sort_order=51, completion_code="CODE-A")
+        database.register_experiment(db, "MVA", "A", sort_order=50, clear_completion_code=True)
+        codes = {r["code"]: r["completion_code"] for r in db.execute("select code, completion_code from public.experiments where code in ('MVA', 'MVB')").fetchall()}
+        assert codes == {"MVA": None, "MVB": "CODE-A"}
+        database.register_experiment(db, "MVB", "B", sort_order=51)                      # no code given: the registered one stays
+        assert db.execute("select completion_code from public.experiments where code = 'MVB'").fetchone()["completion_code"] == "CODE-A"
+    finally:
+        db.execute("delete from public.experiments where code in ('MVA', 'MVB')")
+
+
 def test_menu_points_are_completed_foraging_plus_ranking_points_without_the_practice_ones(env):
     c = client(env)
     c.login("PID_points")

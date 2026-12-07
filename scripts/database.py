@@ -51,17 +51,17 @@ from replay import WORLD_DIR
 from world import PROJECT_ROOT
 
 
-def register_experiment(conn, code, title, requires=(), sort_order=0, completion_code=None, payout=None):
+def register_experiment(conn, code, title, requires=(), sort_order=0, completion_code=None, payout=None, clear_completion_code=False):
     """Create or update an experiment: the menu title, the experiments a participant must have finished first, the order in the menu, its
-    Prolific completion code (none: a dummy is shown, or the one already registered is kept) and payout settings (stored for the analysis, not read by the server;
+    Prolific completion code (none: a dummy is shown, or the one already registered is kept; `clear_completion_code` removes the registered one, to move the code to another experiment) and payout settings (stored for the analysis, not read by the server;
     none keeps the registered ones)."""
     for required in requires:
         if conn.execute("select 1 from public.experiments where code = %s", (required,)).fetchone() is None and required != code:
             raise ValueError(f"{code} requires {required}, which is not registered (register it first: a prerequisite that does not exist locks {code} for everyone)")
     conn.execute("insert into public.experiments (code, title, requires, sort_order, completion_code, payout) values (%s, %s, %s, %s, %s, %s) "
                  "on conflict (code) do update set title = excluded.title, requires = excluded.requires, sort_order = excluded.sort_order, "
-                 "completion_code = coalesce(excluded.completion_code, experiments.completion_code), payout = coalesce(excluded.payout, experiments.payout)",
-                 (code, title, list(requires), sort_order, completion_code, None if payout is None else json.dumps(payout)))
+                 "completion_code = case when %s then null else coalesce(excluded.completion_code, experiments.completion_code) end, payout = coalesce(excluded.payout, experiments.payout)",
+                 (code, title, list(requires), sort_order, completion_code, None if payout is None else json.dumps(payout), bool(clear_completion_code)))
 
 
 def register_release(conn, commit, experiments, note=None, development=False):
@@ -601,6 +601,7 @@ def build_parser():
     e.add_argument("--requires", action="append", default=[])
     e.add_argument("--order", type=int, default=0)
     e.add_argument("--completion-code")
+    e.add_argument("--clear-completion-code", action="store_true", help="remove the registered completion code (when the code moves to another experiment)")
     e.add_argument("--payout", help="JSON")
     r = sub.add_parser("register-release")
     r.add_argument("--commit", required=True)
@@ -649,7 +650,7 @@ def run_operation(args, conn, log, plan=None):
                 for line in publish(conn, plan, codes, note):
                     log("registered", line)
             elif args.command == "register-experiment":
-                register_experiment(conn, args.code, args.title, args.requires, args.order, args.completion_code, json.loads(args.payout) if args.payout else None)
+                register_experiment(conn, args.code, args.title, args.requires, args.order, args.completion_code, json.loads(args.payout) if args.payout else None, args.clear_completion_code)
                 log(f"registered {args.code}: {args.title}")
             elif args.command == "register-release":
                 experiments = {code: sessions_in_build(args.commit, code) for code in args.experiment}
