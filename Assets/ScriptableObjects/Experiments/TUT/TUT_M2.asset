@@ -101,8 +101,8 @@ MonoBehaviour:
   scoreCaptionSelection: Points earned from tests
   scoreNote: '**Payment** is based on total points earned'
   scoreBarMarks:
-  - 659
-  - 1094
+  - 705
+  - 1695
   scoreMoneyPer100Points: 0
   scoreHint: 
   scoreBarLabels:

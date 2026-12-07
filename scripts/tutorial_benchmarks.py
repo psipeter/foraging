@@ -169,25 +169,29 @@ def _one(args):
     return rows
 
 
-def add_mvt(out):
-    """The marginal-value forager (`patch_foraging.mvt`, the score bar's "perfect forager", PI 2026-12-04) on every situation of the CSV `out`, appended as rows with the agent `mvt` (rows already there are replaced)."""
+PERFECT_AGENTS = ("mvt", "dp_finite", "dp_average")          # the patch-foraging agents with the true values, who with the planner make the "perfect forager" (the best of them, without a delay)
+
+
+def add_patch_agents(out):
+    """The patch-foraging agents of `PERFECT_AGENTS` (`patch_foraging.py`) on every situation of the CSV `out`, appended as rows with their own agent names (rows already there are replaced)."""
     import patch_foraging
     w = base_world()
     members, _ = patches(w)
-    rows = [r for r in csv.DictReader(open(out)) if r["agent"] != "mvt"]
+    rows = [r for r in csv.DictReader(open(out)) if r["agent"] not in PERFECT_AGENTS]
     names = sorted({r["situation"] for r in rows if r["situation"] != "fresh"}, key=lambda x: int(x[1:]))
     sits, _ = situations(w, len(names))
     for label, sit in zip(names, sits):
         world, _ = situation_world(w, members, sit)
-        t0 = time.time()
-        res = patch_foraging.run("mvt", world)
-        rows.append({**{k: "" for k in rows[0]}, "situation": label, "agent": "mvt", "seed": 0, "total": res.total, "total_delayed": delayed_total(res, HUMAN_DELAY, world.session_duration),
-                     "visits": res.n_visits, "fruits": res.n_fruits, "seconds": round(time.time() - t0, 1), "a": sit["a"], "b": sit["b"], "t": sit["t"]})
+        for agent in PERFECT_AGENTS:
+            t0 = time.time()
+            res = patch_foraging.run(agent, world)
+            rows.append({**{k: "" for k in rows[0]}, "situation": label, "agent": agent, "seed": 0, "total": res.total, "total_delayed": delayed_total(res, HUMAN_DELAY, world.session_duration),
+                         "visits": res.n_visits, "fruits": res.n_fruits, "seconds": round(time.time() - t0, 1), "a": sit["a"], "b": sit["b"], "t": sit["t"]})
     with open(out, "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
         writer.writeheader()
         writer.writerows(rows)
-    print(f"added mvt to {len(names)} situations of {out}")
+    print(f"added {', '.join(PERFECT_AGENTS)} to {len(names)} situations of {out}")
 
 
 def csv_path(session):
@@ -288,6 +292,9 @@ def triple():
             entry[label] = int(round(per.mean()))
             entry[label + "_sd"] = round(float(per.std(ddof=1)), 1)
             entry["ideal"][label] = int(round(ideal.mean()))
+        perfect = np.array([max(np.mean([x[0] for x in by[(s, a)]]) for a in ("planner",) + PERFECT_AGENTS) for s in names])          # per situation the best ideal (no delay) of the true-value agents
+        entry["perfect"] = int(round(perfect.mean()))
+        entry["perfect_sd"] = round(float(perfect.std(ddof=1)), 1)
         result[session] = entry
         print(session, entry)
     TRIPLES.write_text(json.dumps(result, indent=2) + "\n")
@@ -296,7 +303,7 @@ def triple():
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("command", choices=["check", "run", "summary", "triple", "mvt"])
+    p.add_argument("command", choices=["check", "run", "summary", "triple", "patch"])
     p.add_argument("--session", default="TUT_S1", help="the tutorial session whose world is used (TUT_S1, or TUT_M1: the transposed map)")
     p.add_argument("--situations", type=int, default=20)
     p.add_argument("--learner-seeds", type=int, default=10)
@@ -308,8 +315,8 @@ def main():
     out = args.out or csv_path(SESSION)
     if args.command == "triple":
         triple()
-    elif args.command == "mvt":
-        add_mvt(out)
+    elif args.command == "patch":
+        add_patch_agents(out)
     elif args.command == "check":
         check()
     elif args.command == "run":

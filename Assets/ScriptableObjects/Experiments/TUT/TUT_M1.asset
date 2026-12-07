@@ -98,8 +98,8 @@ MonoBehaviour:
   scoreCaptionSelection: Points earned from tests
   scoreNote: 
   scoreBarMarks:
-  - 336
-  - 530
+  - 348
+  - 742
   scoreMoneyPer100Points: 0.05
   scoreHint: 
   scoreBarLabels:

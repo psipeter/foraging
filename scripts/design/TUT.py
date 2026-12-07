@@ -42,7 +42,7 @@ Press [Enter] to continue
 
 INSTRUCTIONS_PART_TWO = """Part 2
 
-This is a new world with **new rules** for points and bushes
+This is a new world with a **new rule** for points and bushes
 In this practice session, you have 3 minutes to collect points by foraging and taking tests
 
 Press [Enter] to begin

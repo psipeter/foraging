@@ -530,6 +530,21 @@ def test_the_practice_only_participant_cannot_confirm_a_code_without_a_coded_stu
         c.confirm_code()
 
 
+def test_without_a_registered_code_the_first_experiment_carries_the_dummy_code_in_the_menu_too(env):
+    db = env["db"]
+    db.execute("update public.experiments set completion_code = null")                 # a development database: no code registered
+    try:
+        c = client(env)
+        assert c.login("PID_nocode_menu")["completion_code"] is None                           # nothing finished yet
+        c.start(login=False)
+        play_two_sessions(c)                                                              # the first experiment (TEST, menu order 0) finished
+        assert c.login("PID_nocode_menu")["completion_code"] == "DUMMY-COMPLETION-CODE"        # the menu shows the Submit code step
+        assert c.confirm_code()["code_confirmed_at"] is not None
+    finally:
+        db.execute("update public.experiments set completion_code = 'CODE-ONE' where code = 'ONE'")
+        db.execute("update public.experiments set completion_code = 'CODE-TWO' where code = 'TWO'")
+
+
 def test_menu_points_are_completed_foraging_plus_ranking_points_without_the_practice_ones(env):
     c = client(env)
     c.login("PID_points")
@@ -605,8 +620,8 @@ def test_the_migration_turns_existing_runs_into_participants_of_a_legacy_experim
 
 def test_the_load_test_script_runs_clean_against_the_local_server(env):
     import hashlib
-    world = ROOT / "Assets" / "StreamingAssets" / "Experiments" / "FOR" / "FOR_S1_seed7101.world"
-    env["db"].execute("insert into public.worlds (sha256, name) values (%s, 'FOR_S1_seed7101.world') on conflict do nothing", (hashlib.sha256(world.read_bytes()).hexdigest(),))
+    world = ROOT / "Assets" / "StreamingAssets" / "Experiments" / "FOR" / "FOR_S1_seed9182.world"
+    env["db"].execute("insert into public.worlds (sha256, name) values (%s, 'FOR_S1_seed9182.world') on conflict do nothing", (hashlib.sha256(world.read_bytes()).hexdigest(),))
     database.register_release(env["db"], "load-test", {"TEST": 1})
     done = subprocess.run([sys.executable, str(ROOT / "scripts" / "load_test.py"), "--url", env["url"], "--participants", "3", "--seconds", "6",
                            "--ramp", "1"], capture_output=True, text=True, env={**os.environ, "FORAGING_API_KEY": APIKEY}, timeout=120)

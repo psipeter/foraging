@@ -51,7 +51,7 @@ public class ScoreScreen : MonoBehaviour
         // Every item is placed from the panel's top edge (the top stays put) or, for the prompt, from its bottom edge, so a note or the score bar only makes the panel taller.
         _moneyPer100 = split && config != null ? config.ScoreMoneyPer100Points : 0f;
         float moneyShift = _moneyPer100 > 0f ? 34f : 0f;                           // the money line under the total pushes the note or the bar down
-        BarPlan plan = bar ? PlanBar(foraging, config, moneyShift) : default;
+        BarPlan plan = bar ? PlanBar(foraging + selection, config, moneyShift) : default;
         float ruleFromTop = bar ? plan.RuleFromTop : (note.Length > 0 ? 435f : 335f) + moneyShift;
         float height = ruleFromTop + 170f;
         float top = height / 2f;
@@ -85,7 +85,7 @@ public class ScoreScreen : MonoBehaviour
 
         if (bar)
         {
-            BuildBar(panel, top, plan, foraging, config);
+            BuildBar(panel, top, plan, foraging + selection, config);
         }
         else if (note.Length > 0)
         {
@@ -98,7 +98,7 @@ public class ScoreScreen : MonoBehaviour
         promptText.richText = true;
     }
 
-    // The score bar: 0 at the left, the right end a little past the best benchmark, filled to the foraging points (the number inside the fill's end); the benchmarks are arrows with their labels
+    // The score bar: 0 at the left, the right end a little past the best benchmark, filled to the session's points, foraging plus selection (the number inside the fill's end); the benchmarks are arrows with their labels
     // above or below the bar, alternating from the left, a mark whose label would crowd the last one on its side going a row further out; under it all a line for a hint (SessionConfig.scoreHint,
     // empty for now: the space is kept). The bar fills while the points count up (SetNumbers).
     private const float BarWidth = 640f, BarHeight = 34f, RowStep = 62f, ArrowSpace = 36f, CrowdX = 120f;
@@ -257,7 +257,7 @@ public class ScoreScreen : MonoBehaviour
         _barNumber.alignment = inside ? TextAlignmentOptions.Right : TextAlignmentOptions.Left;
         _barNumber.color = inside ? BarInk : UiStyle.PointsHighlight;
         _barNumber.rectTransform.anchoredPosition = new Vector2(inside ? _barLeft + drawn - 14f - 55f : _barLeft + drawn + 10f + 55f, _barY);
-        _barNumber.text = $"{_foraging * fraction:F0}";
+        _barNumber.text = $"{(_foraging + _selectionPoints) * fraction:F0}";
     }
 
     // The scrim and panel fade in while the panel rises and grows a little, as an instruction popup does.
