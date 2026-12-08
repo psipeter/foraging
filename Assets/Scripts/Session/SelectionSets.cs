@@ -110,15 +110,25 @@ public static class SelectionSets
         return scale * Mathf.Clamp01((got - baseline) / (best - baseline));
     }
 
-    // How many of the picked bushes are among the grid's best k (the ranking_sets row's `correct_pairs` in the dense design; `total_pairs` is k).
+    // How many of the picked bushes are among the grid's best k, ties at the k-th value included (the ranking_sets row's `correct_pairs` in the dense design; `total_pairs` is k).
+    // A bush whose value ties the k-th best (within TopKTie) counts as one of the best k: a map that equals its own transpose has exactly tied bushes, and which of them an unstable sort puts last must not change the count
+    // (scripts/selection.py top_k_hits).
+    public const float TopKTie = 1e-4f;
+
     public static int TopKHits(IReadOnlyList<int> pickedIds, IReadOnlyDictionary<int, float> valuesById, int k)
     {
-        var ids = new List<int>(valuesById.Keys);
-        ids.Sort((a, b) => valuesById[b].CompareTo(valuesById[a]));
+        var values = new List<float>(valuesById.Values);
+        values.Sort((a, b) => b.CompareTo(a));
+        if (k < 1 || values.Count == 0)
+        {
+            return 0;
+        }
+
+        float boundary = values[Mathf.Min(k, values.Count) - 1];
         int hits = 0;
         foreach (int id in pickedIds)
         {
-            if (ids.IndexOf(id) >= 0 && ids.IndexOf(id) < k)
+            if (valuesById.TryGetValue(id, out float v) && v >= boundary - TopKTie)
             {
                 hits++;
             }

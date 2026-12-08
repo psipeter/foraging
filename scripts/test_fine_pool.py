@@ -69,3 +69,9 @@ def test_the_constant_plan_and_the_default_zoom_plan_are_still_5x5_pools_and_an_
     assert zoom["setSize"] == 25 and zoom["gridPlan"] == "zoom" and zoom["gridN"] == 5
     with pytest.raises(ValueError, match="selectionGridPlan"):
         pool("PCX_S3", selection_grid_plan="other")
+
+
+def test_hits_count_a_tie_at_the_kth_value_whichever_way_a_sort_orders_it():
+    values = {0: 5.0, 1: 4.0, 2: 3.0, 3: 3.0, 4: 3.0, 5: 1.0}                          # k = 3: the third best value is shared by three bushes
+    assert selection.top_k_hits([0, 1, 2], values, 3) == 3 and selection.top_k_hits([0, 1, 4], values, 3) == 3
+    assert selection.top_k_hits([0, 1, 5], values, 3) == 2 and selection.top_k_hits([], values, 3) == 0

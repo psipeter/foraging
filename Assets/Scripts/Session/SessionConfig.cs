@@ -174,7 +174,7 @@ public class SessionConfig : ScriptableObject
     [Tooltip("Pixels the minigame's cursor moves per count of mouse movement (the mouse stays captured; the cursor is drawn by the game).")]
     [SerializeField] private float selectionCursorSpeed = 1f;
     [Tooltip("Pixels per second the minigame's cursor moves under the arrow keys, alongside the mouse ([Enter] picks like a click).")]
-    [SerializeField] private float selectionCursorKeySpeed = 700f;
+    [SerializeField] private float selectionCursorKeySpeed = 490f;
     [Tooltip("A click hits a bush if it lands on its visible canopy (above the ground) enlarged by this factor; 1 is the canopy exactly.")]
     [SerializeField] private float selectionPickScale = 1f;
     [Tooltip("The missed window: when the participant was away (a hidden tab or another window, with allowPause off), a selection that fell due counts as missed entirely, and is skipped, if at least this many seconds of the away time passed after it fell due; shorter and it begins when they return (AwayCatchUp, SelectionBreak.CatchUp). Before it was selectionMaxWait + selectionSeconds (55 s).")]
@@ -248,9 +248,9 @@ public class SessionConfig : ScriptableObject
     [SerializeField] private float lookSensitivity = 2f;
     [SerializeField] private float lookPitchLimit = 85f;
     [Tooltip("The arrow keys turn the view (left/right) at this many degrees per second, alongside the mouse, which stays active.")]
-    [SerializeField] private float keyLookYawSpeed = 135f;
+    [SerializeField] private float keyLookYawSpeed = 94.5f;
     [Tooltip("The arrow keys tilt the view (up/down) at this many degrees per second.")]
-    [SerializeField] private float keyLookPitchSpeed = 90f;
+    [SerializeField] private float keyLookPitchSpeed = 63f;
     [Tooltip("Reject a frame's whole mouse movement when it implies a turn faster than this many degrees per second at the base sensitivity (some browsers and laptops send single huge deltas; MouseFilter). Genuine fast sweeps were up to about 1,300 in the pilots. Off = every delta is used.")]
     [SerializeField] private bool filterMouseSpikes = true;
     [SerializeField] private float mouseMaxDegreesPerSecond = 1200f;

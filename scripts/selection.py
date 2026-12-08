@@ -406,10 +406,16 @@ def top_k_score(picked_values, all_values, k=GRID_N, scale=100.0):
     return float(scale) * min(max((got - base) / (best - base), 0.0), 1.0)
 
 
+TOP_K_TIE = 1e-4            # a bush this close to the k-th best value counts as one of the best k (`SelectionSets.TopKTie`)
+
+
 def top_k_hits(picked_ids, values_by_id, k=GRID_N):
-    """How many of the picked bushes are among the grid's true best k."""
-    best = sorted(values_by_id, key=lambda i: -values_by_id[i])[:int(k)]
-    return sum(1 for i in picked_ids if i in best)
+    """How many of the picked bushes are among the grid's true best k, a tie at the k-th value included: a map equal to its own transpose (a round corner Gaussian) has exactly tied bushes, and the order a sort puts them
+    in must not change the count (the C# sort is not stable). Mirrored by SelectionSets.TopKHits."""
+    if not values_by_id or int(k) < 1:
+        return 0
+    boundary = sorted(values_by_id.values(), reverse=True)[min(int(k), len(values_by_id)) - 1]
+    return sum(1 for i in picked_ids if i in values_by_id and values_by_id[i] >= boundary - TOP_K_TIE)
 
 
 def paid_set_index(seed, count):

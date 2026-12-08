@@ -97,7 +97,7 @@ MonoBehaviour:
   selectionShadowStrength: 1
   selectionAmbient: {r: 0.42, g: 0.44, b: 0.48, a: 1}
   selectionCursorSpeed: 1
-  selectionCursorKeySpeed: 700
+  selectionCursorKeySpeed: 490
   selectionPickScale: 1
   selectionMissedSeconds: 30
   selectionBlackSeconds: 0.5
@@ -152,8 +152,8 @@ MonoBehaviour:
   lookDegreesPerCount: 0.022
   lookSensitivity: 2
   lookPitchLimit: 85
-  keyLookYawSpeed: 135
-  keyLookPitchSpeed: 90
+  keyLookYawSpeed: 94.5
+  keyLookPitchSpeed: 63
   filterMouseSpikes: 1
   mouseMaxDegreesPerSecond: 1200
   mouseSettleFrames: 2

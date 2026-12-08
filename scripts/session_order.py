@@ -1,4 +1,4 @@
-"""The play order of an experiment whose sessions are shuffled for every participant (PI, 2026-12-09; the C# twin is `Assets/Scripts/Session/SessionOrder.cs`: change both).
+"""The play order of an experiment whose sessions are shuffled for every participant (PI, 2026-12-08; the C# twin is `Assets/Scripts/Session/SessionOrder.cs`: change both).
 
 PCX: every participant plays the three base sessions (`PCX_S1`..`S3`) and their three transposed copies (`PCX_M1`..`M3`) in a random order, so that nothing tells which session is easier. The order is a function of the participant,
 so a participant who returns (resume) gets the same order and a reader of the data can recompute it: the seed text is `<participant id>|<experiment code>` (the participant id the server returned; `local` offline), hashed with

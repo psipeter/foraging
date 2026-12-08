@@ -8,7 +8,7 @@ CODE = "PCX"
 TITLE = "Study A"                 # what participants see (the menu, the screens); our name for it is NAME
 NAME = "Complexity study"
 REQUIRES = ("TUT",)
-SHUFFLE_SESSIONS = True           # every participant plays all six sessions (the three base maps and their transposed copies) in an order drawn for them (`session_order.py`, PI 2026-12-09)
+SHUFFLE_SESSIONS = True           # every participant plays all six sessions (the three base maps and their transposed copies) in an order drawn for them (`session_order.py`, PI 2026-12-08)
 TEMPLATE_SESSION = "FOR_S1"
 
 

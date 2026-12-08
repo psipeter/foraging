@@ -1,4 +1,4 @@
-"""Within-session learning of participants on one experiment: foraging selectivity and selection accuracy over time, a column per complexity (PI, 2026-12-07; per session until 2026-12-09: the order is shuffled now and a participant plays an S and an M session of each complexity, which share a column).
+"""Within-session learning of participants on one experiment: foraging selectivity and selection accuracy over time, a column per complexity (PI, 2026-12-07; per session until 2026-12-08: the order is shuffled now and a participant plays an S and an M session of each complexity, which share a column).
 
     ./venv/bin/python scripts/learning_figure.py --mode paper [--code PCX] [--since 2026-12-07T21:30] [--out figures/learning/within_session_PCX] [--labels anon|id] [--png]
 
@@ -42,8 +42,8 @@ FIGURES = figure_paths.figure_dir("learning")          # where the figures and t
 
 # --- what is drawn and how (change these) ---------------------------------------------------------------------------------------------------------------------
 BIN = 30.0                                         # seconds of foraging per bin of row A
-DURATION = 300.0                                   # the sessions' foraging seconds (PCX since 2026-12-09; 180 before; the last bin takes any harvest after it)
-SELECTION_TIMES = (30.0, 90.0, 150.0, 210.0, 270.0)   # the scheduled foraging clock of the five selections (design/tabled.py SCHEDULES, PCX since 2026-12-09): where row B draws set 1 to 5; a session's own `selectionTimes` replace them
+DURATION = 300.0                                   # the sessions' foraging seconds (PCX since 2026-12-08; 180 before; the last bin takes any harvest after it)
+SELECTION_TIMES = (30.0, 90.0, 150.0, 210.0, 270.0)   # the scheduled foraging clock of the five selections (design/tabled.py SCHEDULES, PCX since 2026-12-08): where row B draws set 1 to 5; a session's own `selectionTimes` replace them
 MEAN_INK = "#1a1a1a"                               # the mean across participants; participants take the project palette, references are grey
 REF_INK = "#7a7a7a"
 LINE_ALPHA, DOT_ALPHA, BAND_ALPHA = 0.8, 0.45, 0.15

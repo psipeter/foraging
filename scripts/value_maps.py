@@ -68,7 +68,7 @@ class ValueMap:
 
     def mirror(self):
         """The map of a mirror session (`<code>_M<n>`): the transposed map (shape and colour swapped), or, for a map that equals its own transpose (a round corner Gaussian: the copy would be the same session), the map reflected
-        in colour (the corner (1, 1) becomes (1, 0)), so that the copy is another map of the same complexity (PI, 2026-12-09)."""
+        in colour (the corner (1, 1) becomes (1, 0)), so that the copy is another map of the same complexity (PI, 2026-12-08)."""
         return self.reflected_colour() if self.is_self_mirror() else self.transposed()
 
     def gain(self):

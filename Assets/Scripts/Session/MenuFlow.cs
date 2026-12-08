@@ -24,7 +24,6 @@ public class MenuFlow
     {
         ExperimentStanding tutorial = null;
         var studies = new List<string>();
-        float bonus = 0f, bonusPoints = 100f;
         foreach (ExperimentStanding s in standings)
         {
             if (tutorial == null)
@@ -34,12 +33,6 @@ public class MenuFlow
             }
 
             studies.Add(s.title);
-            ExperimentConfig config = catalog != null ? catalog.Find(s.code) : null;
-            if (config != null && bonus <= 0f && config.PaymentBonus > 0f)
-            {
-                bonus = config.PaymentBonus;
-                bonusPoints = config.PaymentBonusPoints;
-            }
         }
 
         if (tutorial == null || studies.Count == 0)
@@ -78,8 +71,7 @@ public class MenuFlow
                 flow.CashOutHint = "Press Continue above first.";
                 break;
             case State.Optional:
-                string rate = bonus > 0f ? $" It pays a bonus of ${bonus:F2} per {bonusPoints:F0} points." : "";
-                flow.Note = $"Completing {Group(studies, " and ")} is optional and earns bonus pay.{rate} When you are done, press Cash out for your bonus.";
+                flow.Note = $"Completing {Group(studies, " and ")} is optional and earns bonus pay. When you are done, press Cash out for your bonus.";
                 break;
             case State.CashedOut:
                 flow.Note = "Your scores have been recorded. Please allow a few days for bonus payments.";

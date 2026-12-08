@@ -23,7 +23,7 @@ import figure_paths
 ROOT = Path(__file__).resolve().parent.parent
 STREAMING = ROOT / "Assets" / "StreamingAssets" / "Experiments"
 INK, MUTED, GRID_COLOR = "#1f2430", "#5b6472", "#d9dde4"
-SESSIONS = (("TUT", (1, 2)), ("PCX", (1, 2, 3)))          # PSC and PSP are held for the next pilot (PI, 2026-12-09), so they are not drawn
+SESSIONS = (("TUT", (1, 2)), ("PCX", (1, 2, 3)))          # PSC and PSP are held for the next pilot (PI, 2026-12-08), so they are not drawn
 
 
 def pool_of(name):

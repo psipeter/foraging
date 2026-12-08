@@ -13,7 +13,7 @@ from design import Instance
 from design import FOR
 from design.common import BONUS_PER_100_POINTS, score_bar_fields
 
-SCHEDULES = {"PCX": (30.0, 90.0, 150.0, 210.0, 270.0)}          # an experiment's own selection times in session seconds (default `FOR.SELECTION_TIMES`): PCX five tests at 30 s and every 60 s from then, the last 30 s before the end (PI, 2026-12-09)
+SCHEDULES = {"PCX": (30.0, 90.0, 150.0, 210.0, 270.0)}          # an experiment's own selection times in session seconds (default `FOR.SELECTION_TIMES`): PCX five tests at 30 s and every 60 s from then, the last 30 s before the end (PI, 2026-12-08)
 SELECTION_LAST_SECONDS = 10.0          # SessionConfig.selectionLastSeconds: no scheduled selection starts in the last seconds
 
 

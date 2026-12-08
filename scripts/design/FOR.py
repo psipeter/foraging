@@ -17,7 +17,7 @@ REWARD_SCALE = 4.0                  # the best bush pays about this much, as in 
 VALUE_MAP = value_maps.wide_corner((1.0, 1.0), shape_share=0.5, base=0.7, scale=REWARD_SCALE, std=REWARD_STD)       # the additive rung: both features pay more when higher, both alike
 SECONDS = 180                    # 180 s (PI, 2026-11-17); the learner earns 1132 points at gain 1 on 40 worlds, the anchor 1125 (6.25 per second)
 FIRST_WORLD_SEED = 7001
-TILE_FIELDS = {"tilePlacement": "balanced", "tileSumTol": 1.0, "tileRadius": 45.0, "tileRampWidth": 14.0, "tileMoistureLevels": 4, "tileBushes": 15, "tileClusterRadius": 14.0, "tileClusterSpacing": 7.0, "tileArrangement": "hex"}          # 15 bushes on a hexagonal lattice of spacing 7 in a cluster of radius 14, turned at random per patch (PI, 2026-12-09, for the main sessions as for the tutorial's part 2; 7 bushes in radius 12 at spacing 8, random, before)
+TILE_FIELDS = {"tilePlacement": "balanced", "tileSumTol": 1.0, "tileRadius": 45.0, "tileRampWidth": 14.0, "tileMoistureLevels": 4, "tileBushes": 15, "tileClusterRadius": 14.0, "tileClusterSpacing": 7.0, "tileArrangement": "hex"}          # 15 bushes on a hexagonal lattice of spacing 7 in a cluster of radius 14, turned at random per patch (PI, 2026-12-08, for the main sessions as for the tutorial's part 2; 7 bushes in radius 12 at spacing 8, random, before)
 FEEDBACK_FIELDS = {"rewardFeedbackMax": REWARD_SCALE, "pitchSemitoneRange": 12.0}      # popup size and pick pitch rise with the points up to the session's maximum (here the map's peak); the pitch spans an octave from 440 Hz in every session
 CROSSHAIR_RING_DEG = 3.5            # the harvest ring the crosshair becomes on a bush (SessionConfig.crosshairRingSizeDeg)
 CROSSHAIR_RADIUS = 7.0              # the hidden hit circle of the crosshair (degrees; SessionConfig.crosshairRadius)
@@ -40,7 +40,8 @@ DENSE_SELECTION_FIELDS = {"selectionDesign": "dense", "selectionTimes.Array.size
 # The main sessions' controls (PI, 2026-12-04; `SessionConfig.controlsToggle`): a small "[C] controls" pill at the lower left, the key shows the full bar and hides it, and the bar shows by itself for the first
 # 15 s of the session and of its first selection. No Escape (no pause is offered). The tutorial has its own always-on bar (design/TUT.py).
 CONTROLS_FIELDS = {"controlsReminder": "Mouse / Arrows: look. + / -: look sensitivity. W / S: walk. Space: hold to harvest", "controlsReminderSelection": "Mouse / Arrows: move cursor. Space / Click: select or unselect. Enter: confirm",
-                   "controlsToggle": True, "controlsAutoShowSeconds": 15.0}
+                   "controlsToggle": True, "controlsAutoShowSeconds": 15.0,
+                   "keyLookYawSpeed": 94.5, "keyLookPitchSpeed": 63.0, "selectionCursorKeySpeed": 490.0}          # the arrow keys 30% slower than the first build (135, 90 degrees per second and 700 pixels per second) (PI, 2026-12-08)
 
 ALLOW_PAUSE = False        # PI, 2026-11-30: no pause is offered (no tutorial pause hint, no Escape in the controls reminder, a tutorial 30 s shorter); `SessionConfig.allowPause`
 
