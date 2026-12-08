@@ -9,7 +9,7 @@ plane (scrambled Halton), so the function is learnable wherever the bushes are a
 the sites of the tiles and changes nothing else; checks on the result (a neighbourhood of tiles must span enough of the plane, the tiles around the start must differ enough) redraw it. `stats` reports
 what a world realised (tile contrast, spatial and bush sparsity). Tables of methods, so a new one is one entry:
 
-    ARRANGEMENTS    where the bushes lie inside a tile: `random` (a minimum spacing)
+    ARRANGEMENTS    where the bushes lie inside a tile: `random` (a minimum spacing), `hex` (a hexagonal lattice of that spacing, turned at random)
     PLACEMENTS      how the pool is dealt to the tiles: `random`, `balanced` (equal tile sums: bushes dealt best first to the tile with the least so far; `tile_sum_tol` checks it) (the others of earlier versions, which chose the tiles' centres and scattered the bushes around them, were removed 2026-11-18)
 
 The tile of a bush is found again from its position (`TileGrid.nearest`), so the bush table needs no tile column. Random streams (world.py's list): 17 the grid (rotation, ground levels), 18 the
@@ -157,7 +157,22 @@ def arrange_random(rng, n, radius, min_spacing):
     raise ValueError(f"{n} bushes do not fit a cluster of radius {radius} with spacing {min_spacing}")
 
 
-ARRANGEMENTS = {"random": arrange_random}
+def arrange_hex(rng, n, radius, min_spacing):
+    """`n` offsets on a hexagonal lattice whose nearest neighbours are `min_spacing` apart: the `n` lattice sites nearest the middle (ties broken by angle), centred on their mean, turned by a random angle (one draw
+    from `rng`, so each patch's lattice points a different way); raises when the cluster does not fit in `radius`."""
+    k = int(math.ceil(math.sqrt(n))) + 2
+    pts = np.array([(min_spacing * (q + r / 2.0), min_spacing * (math.sqrt(3.0) / 2.0 * r)) for q in range(-k, k + 1) for r in range(-k, k + 1)])
+    key = np.hypot(pts[:, 0], pts[:, 1]) + 1e-9 * np.arctan2(pts[:, 1], pts[:, 0])
+    p = pts[np.argsort(key)[:n]]
+    p = p - p.mean(axis=0)
+    if np.hypot(p[:, 0], p[:, 1]).max() > radius + 1e-9:
+        raise ValueError(f"{n} bushes on a hexagonal lattice of spacing {min_spacing} do not fit a cluster of radius {radius}")
+    a = rng.uniform(0.0, 2.0 * math.pi)
+    c, s = math.cos(a), math.sin(a)
+    return p @ np.array([[c, s], [-s, c]])
+
+
+ARRANGEMENTS = {"random": arrange_random, "hex": arrange_hex}
 
 
 def _in_valley(terrain, centre, radius):

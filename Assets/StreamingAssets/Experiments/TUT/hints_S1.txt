@@ -106,7 +106,9 @@ Selection
 
 We will sometimes give you **tests** to see how well you've learned the world's **rule**.
 
-In these tests, **select** the most valuable bushes based on what you've learned.
+In each test, a grid of bushes appears. **Select** the {picks} you think are the most valuable, based on what you've learned.
+
+A pick is scored by its **value**: a bush that is almost the best earns almost as many points.
 
 Press [Enter] to continue
 

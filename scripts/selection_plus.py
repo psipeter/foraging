@@ -4,7 +4,7 @@
 `selection_plus.py preview <session> [--axes mixed] [--jitter 1] [--arm 1] [--ratio 2] [--sep 0.08] [--sets 30] [--seed N] [--out file.png]` generates the pool the settings
 would give (the session's own, with any setting given here replacing it; nothing is written to the project except the figure) and draws, for each axes mode present, the
 value map over (shape, colour) with each set's five bushes as a plus (the centre a disc, the arms squares, joined through the centre), then what the sets show of the map to
-someone who sees only the bushes: where the centres lie around the peak and what share of the peak each role pays. The default output is `docs/pilots/<session>_selection_plus.png`.
+someone who sees only the bushes: where the centres lie around the peak and what share of the peak each role pays. The default output is `figures/pilots/<session>_selection_plus.png`.
 """
 
 import argparse
@@ -18,8 +18,9 @@ import numpy as np
 
 import selection
 from world import REWARDS, stage_names
+import figure_paths
 
-DOCS = Path(__file__).resolve().parent.parent / "docs" / "pilots"
+DOCS = figure_paths.figure_dir("pilots")                  # (moved from docs/pilots on 2026-12-08: all figures are under figures/)
 SET_COLOURS = plt.get_cmap("tab10").colors
 
 

@@ -5,7 +5,7 @@ def instruction_page():
     return "Foraging task\n\nThis is a new world with a **new rule** for points and bushes\nHarvest bushes and take tests to collect **points**\nThe more points you earn, the more ==money== you earn\n\nPress [Enter] to begin"
 
 
-BONUS_PER_100_POINTS = 0.05      # the main study's bonus (PI, 2026-12-04), shown under the total on the end screen of PCX and PSC sessions (`scoreMoneyPer100Points`); the experiments' `paymentBonus` is the same number, set on the experiment asset
+BONUS_PER_100_POINTS = 0.03      # the main study's bonus (PI, 2026-12-04; $0.05 until 2026-12-09, when the tutorial's fixed pay went to $2.00 and the bonus to $0.04, and later that day to $0.03 with 200 points per test), shown under the total on the end screen of PCX and PSC sessions (`scoreMoneyPer100Points`); the experiments' `paymentBonus` is the same number, set on the experiment asset
 
 
 SCORE_STAR_HINTS = (          # the hint under the stars, by the number of stars earned ({pct}: percent of the ideal forager's points, {more}: percent above the unselective forager, unused now; PI, 2026-12-07)

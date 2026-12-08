@@ -27,6 +27,7 @@ from agents import (REGISTRY, AreaRestrictedActor, ComposedAgent, ConstantPrior,
                     PosteriorActor, LearnerAgent, NeutralPrior, OracleCritic, PrioritizedReplay, RBFFeatures, RBFKernel, SampledReplay, Softmax,
                     SoftmaxActor, UtilityActor)
 from world import _parse_seeds
+import figure_paths
 
 
 @dataclass(frozen=True)
@@ -202,7 +203,7 @@ def plot_battery(store, tag, battery, population="main", kinds=KINDS, out_dir=No
     far) and "advantage" (lead over the lowest-performing agent of each session).
     Returns the paths, `<out_dir>/<tag>_<population>_<kind>.png`."""
     import plots
-    out_dir = out_dir if out_dir is not None else results.DEFAULT_PATH.parent
+    out_dir = out_dir if out_dir is not None else figure_paths.figure_dir("agents")
     members = {name: factory for name, factory in POPULATIONS[population]().items() if name not in FIGURE_OMITS.get(population, ())}
     names = {factory().spec_hash(): name for name, factory in members.items()}
     specs_of = [factory().spec() for factory in members.values()]

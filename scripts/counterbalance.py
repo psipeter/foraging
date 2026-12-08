@@ -11,10 +11,12 @@ The transposition keeps Gini, interaction and nonlinearity, the world seed, the 
 """
 
 import sys
+from pathlib import Path
 
 import numpy as np
 
 import world
+import figure_paths
 
 SEQUENCE = [("TUT", 1)] + [(code, n) for code in ("PCX", "PSC") for n in (1, 2, 3)]          # (PSP, sparsity, is disabled: design/PSP.py ENABLED, 2026-12-04; it came after PSC, so no other session moves)
 GROUPS = ("A", "B")
@@ -106,12 +108,13 @@ def figure(out):
                 ax.set_ylabel(f"group {group}\ncolour", fontsize=8)
             if row == 1:
                 ax.set_xlabel("shape", fontsize=8)
+    Path(out).parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out, dpi=100)
     print(out)
 
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "figure":
-        figure(sys.argv[2] if len(sys.argv) > 2 else "docs/pilots/counterbalance_maps.png")
+        figure(sys.argv[2] if len(sys.argv) > 2 else str(figure_paths.figure_path("value_maps", "counterbalance_maps.png")))
     else:
         sys.exit(check())

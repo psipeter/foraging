@@ -32,8 +32,9 @@ import numpy as np
 
 import selection
 from world import REWARDS, stage_names
+import figure_paths
 
-DOCS = Path(__file__).resolve().parent.parent / "docs" / "pilots"
+DOCS = figure_paths.figure_dir("pilots")                  # (moved from docs/pilots on 2026-12-08: all figures are under figures/)
 PERMS = np.array(list(itertools.permutations(range(5))))                     # (120, 5): the bush picked first, second, ...
 CONTRASTS = (("conjunction", "additive", "full"), ("colour use", "shape", "additive"), ("shape use", "colour", "additive"), ("which feature", "shape", "colour"))
 MODES = ("aligned", "random")

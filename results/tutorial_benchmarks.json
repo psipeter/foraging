@@ -1,0 +1,44 @@
+{
+  "TUT_M1": {
+    "seconds": 90.0,
+    "situations": 20,
+    "delay": 1.0,
+    "ideal": {
+      "nearest": 473,
+      "learner": 540,
+      "best_ai": 665,
+      "mvt": 651
+    },
+    "nearest": 365,
+    "nearest_sd": 19.4,
+    "learner": 427,
+    "learner_sd": 29.0,
+    "best_ai": 538,
+    "best_ai_sd": 16.4,
+    "mvt": 543,
+    "mvt_sd": 5.9,
+    "perfect": 673,
+    "perfect_sd": 10.7
+  },
+  "TUT_S1": {
+    "seconds": 90.0,
+    "situations": 20,
+    "delay": 1.0,
+    "ideal": {
+      "nearest": 469,
+      "learner": 556,
+      "best_ai": 674,
+      "mvt": 657
+    },
+    "nearest": 370,
+    "nearest_sd": 21.5,
+    "learner": 440,
+    "learner_sd": 24.7,
+    "best_ai": 541,
+    "best_ai_sd": 18.2,
+    "mvt": 544,
+    "mvt_sd": 12.2,
+    "perfect": 677,
+    "perfect_sd": 8.5
+  }
+}

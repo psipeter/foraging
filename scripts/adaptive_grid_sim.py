@@ -34,8 +34,9 @@ from scipy.stats import kendalltau, pearsonr
 
 import selection
 from world import REWARDS, load_session, stage_names
+import figure_paths
 
-DOCS = Path(__file__).resolve().parent.parent / "docs" / "pilots"
+DOCS = figure_paths.figure_dir("pilots")                  # (moved from docs/pilots on 2026-12-08: all figures are under figures/)
 S_MAX = 1.0 / 3.0
 MARGIN = 0.02
 POLICIES = ("fixed", "staircase", "posterior")

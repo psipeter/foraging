@@ -533,16 +533,34 @@ def _grouped(name, index, group, source="server"):
 
 
 def test_the_study_group_check_follows_the_groups_session_lists():
-    assert _grouped("PCX_S2", 1, "A").status == PASS                   # A plays PCX_S1, PCX_S2, PCX_M3
-    assert _grouped("PCX_M2", 1, "B").status == PASS and _grouped("PCX_M1", 0, "B").status == PASS
-    assert _grouped("PCX_M2", 1, "A").status == FAIL                   # the other group's map
-    assert _grouped("PCX_S2", 0, "A").status == FAIL                   # the right list, the wrong position
-    assert _grouped("PCX_S2", 1, "A", "override").status == WARN       # a developer's choice is not an assignment
-    assert _grouped("PCX_S2", 1, "C").status == FAIL
+    # PSC is counterbalanced and not shuffled (PCX is: below); group A plays PSC_M1, PSC_M2, PSC_M3 and B PSC_S1, PSC_S2, PSC_S3
+    assert _grouped("PSC_M2", 1, "A").status == PASS
+    assert _grouped("PSC_S2", 1, "B").status == PASS and _grouped("PSC_S1", 0, "B").status == PASS
+    assert _grouped("PSC_S2", 1, "A").status == FAIL                   # the other group's map
+    assert _grouped("PSC_M2", 0, "A").status == FAIL                   # the right list, the wrong position
+    assert _grouped("PSC_M2", 1, "A", "override").status == WARN       # a developer's choice is not an assignment
+    assert _grouped("PSC_M2", 1, "C").status == FAIL
     assert v.check_study_group(golden())[0].status == SKIP             # no event: a log from before the groups
     ctx = golden()
     ctx.events = ctx.events + [event(0.1, "study_group", payload={"group": "A", "source": "server"})]
     assert v.check_study_group(ctx)[0].status == SKIP                  # session "T": not a counterbalanced experiment
+
+
+def _ordered(name, index, order):
+    ctx = golden()
+    ctx.row = dict(ctx.row, name=name, session_index=index)
+    if order is not None:
+        ctx.events = ctx.events + [event(0.1, "session_order", payload={"order": order, "index": index})]
+    return v.check_study_group(ctx)[0]
+
+
+def test_a_shuffled_experiment_is_checked_against_its_logged_session_order():
+    good = ["PCX_S1", "PCX_M3", "PCX_S2", "PCX_M1", "PCX_M2", "PCX_S3"]
+    assert _ordered("PCX_S2", 2, good).status == PASS
+    assert _ordered("PCX_S2", 1, good).status == FAIL                                                     # not at its position
+    assert _ordered("PCX_S2", 2, None).status == FAIL                                                     # no session_order event
+    assert _ordered("PCX_S1", 0, ["PCX_S1", "PCX_M1", "PCX_S2", "PCX_M2", "PCX_S3", "PCX_M3"]).status == FAIL   # S1 and M1 are next to each other
+    assert _ordered("PCX_S1", 0, good[:5]).status == FAIL                                                 # a session is missing
 
 
 # --- the untimed start (clockHeldAtStart) ---------------------------------------------------------------------------------------------------

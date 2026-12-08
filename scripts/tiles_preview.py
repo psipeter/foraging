@@ -13,6 +13,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 import world
+import figure_paths
 
 
 def plot_world(w, path):
@@ -36,7 +37,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("session")
     ap.add_argument("--seed", type=int, default=1)
-    ap.add_argument("--out", default="tiles_preview.png")
+    ap.add_argument("--out", default=str(figure_paths.figure_path("_scratch", "tiles_preview.png")))
     ap.add_argument("--set", nargs="*", default=[], help="session overrides, name=value")
     args = ap.parse_args()
     overrides = {}

@@ -63,6 +63,9 @@ public static class ParticipantSession
     // The run the menu started, for DataPipeline to adopt when the game scene loads (null: no run, the game records locally only).
     public static RunReply PendingRun;
 
+    // The id a session order is seeded with (`SessionOrder`): the participant id the server returned, else the Prolific id; empty offline.
+    public static string OrderSeedId() => !string.IsNullOrEmpty(ParticipantId) ? ParticipantId : ProlificId;
+
     public static bool LoggedIn => !string.IsNullOrEmpty(Token);
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

@@ -29,6 +29,7 @@ public static class ExperimentBuilder
         public string title;
         public string[] requires;
         public bool countsTowardTotal;
+        public bool shuffleSessions;    // the experiment plays its sessions in an order drawn for each participant (`ExperimentConfig.shuffleSessions`)
         public bool removeStale;        // delete the experiment's <code>_S*/<code>_I* assets that the spec does not list
         public SessionSpec[] sessions;  // every session asset to make
         public string[] groupA;         // the sessions group A plays, in order (empty: all of `sessions`)
@@ -108,6 +109,7 @@ public static class ExperimentBuilder
         experimentObject.FindProperty("code").stringValue = spec.code;
         experimentObject.FindProperty("title").stringValue = spec.title;
         experimentObject.FindProperty("countsTowardTotal").boolValue = spec.countsTowardTotal;
+        experimentObject.FindProperty("shuffleSessions").boolValue = spec.shuffleSessions;
         SetObjectList(experimentObject.FindProperty("requires"), spec.requires ?? new string[0]);
         SetSessionList(experimentObject.FindProperty("sessions"), spec.groupA != null && spec.groupA.Length > 0 ? Pick(assets, spec.groupA) : assets);
         SetSessionList(experimentObject.FindProperty("sessionsB"), Pick(assets, spec.groupB ?? new string[0]));

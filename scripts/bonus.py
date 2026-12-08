@@ -7,9 +7,9 @@ automatically: this lists and computes, the person pays through Prolific.
     ./venv/bin/python scripts/bonus.py sheet [--out DIR] [--idle-minutes 60]   # participants.csv, approve.txt, bonus.txt (ids one per line; `id,amount`) for the bulk approve and bonus
     ./venv/bin/python scripts/bonus.py mark-paid <Prolific ID> ...  # record that these were paid (the ledger ForagingData/bonus_paid.csv), so compute leaves them out
 
-The rule (the menu's payment fields of each experiment's ExperimentConfig asset): the first experiment (the tutorial, $1.50 fixed) is what Prolific approves automatically, so it is
+The rule (the menu's payment fields of each experiment's ExperimentConfig asset): the first experiment (the tutorial, $2.00 fixed) is what Prolific approves automatically, so it is
 not in the bonus (and, a practice, has no points). Every other experiment the participant finished pays its `paymentFinish` (0 now) plus `paymentBonus` dollars per `paymentBonusPoints`
-(0.05 per 100) on its points. Only runs finished before `cashed_out_at` count, and only completed non-practice sessions (foraging plus selection points). A
+(0.04 per 100) on its points. Only runs finished before `cashed_out_at` count, and only completed non-practice sessions (foraging plus selection points). A
 participant with no Prolific session id is listed without a submission id (Prolific's bonus box wants the session/submission id, not the participant id).
 """
 
@@ -27,7 +27,7 @@ import human_data
 from world import PROJECT_ROOT
 
 ASSETS = PROJECT_ROOT / "Assets" / "ScriptableObjects" / "Experiments"
-FIRST_STUDY = "TUT"                                  # the tutorial: its fixed payment ($1.50) is Prolific's automatic one (PI, 2026-12-04; it was PCX)
+FIRST_STUDY = "TUT"                                  # the tutorial: its fixed payment ($2.00) is Prolific's automatic one (PI, 2026-12-04; it was PCX)
 LEDGER = "bonus_paid.csv"
 
 
@@ -98,7 +98,7 @@ IDLE_MINUTES = 60          # no server write for this long, and not cashed out: 
 
 
 def sheet(root, rate, first=FIRST_STUDY, idle_minutes=IDLE_MINUTES, as_of=None):
-    """The table for approving and bonusing, the Prolific ids to approve (finished the first study and confirmed the code) and the (id, amount) lines of the bulk bonus.
+    """The table for approving and bonusing, the Prolific ids to approve (finished the first study and confirmed the code) and the (id, amount) lines of the bulk bonus. A participant marked paid (`mark-paid`) is in the table but in neither list.
     Bonus status of an approved participant: `cashed out` (listed), `stopped` (no cash-out and no server write for `idle_minutes` before `as_of`, the time of the download:
     listed tentatively, every finished run counts) or `playing` (not listed yet: wait). `as_of` defaults to the download's time (humans.sqlite's modification time)."""
     import sqlite3
@@ -129,7 +129,7 @@ def sheet(root, rate, first=FIRST_STUDY, idle_minutes=IDLE_MINUTES, as_of=None):
         pid = x["prolific_id"]
         listed = x["status"] in ("cashed out", "stopped") and pid in bonus.index
         amount = f"{bonus[pid]:.2f}" if listed else ""
-        if x["approved"]:
+        if x["approved"] and pid not in done:          # a participant already paid (in the ledger) was approved and bonused in an earlier batch: not listed again
             approve.append(pid)
         if listed and pid not in done and float(amount) > 0:
             owed.append((pid, amount))
@@ -180,7 +180,7 @@ def main(argv=None):
         print(table.to_string(index=False))
         stale = (pd.Timestamp.now(tz="UTC") - pd.Timestamp((Path(args.root) / human_data.DB_NAME).stat().st_mtime, unit="s", tz="UTC")).total_seconds() / 60
         waiting = [r.prolific_id for r in table.itertuples() if r.bonus_status.startswith("playing")]
-        tentative = [r.prolific_id for r in table.itertuples() if r.bonus_status == "stopped"]
+        tentative = [r.prolific_id for r in table.itertuples() if r.bonus_status == "stopped" and r.bonus_paid != "yes"]
         why = ([f"the last download was {stale:.0f} minutes ago (download again first)"] if stale > 10 else []) + ([f"{len(waiting)} still playing: {', '.join(waiting)}"] if waiting else [])
         if tentative:
             print("\nTENTATIVE (not cashed out, stopped playing), listed in bonus.txt:", ", ".join(tentative))

@@ -26,6 +26,7 @@ import tile_calibration
 import tiles
 import value_maps
 import world
+import figure_paths
 
 ROOT = Path(__file__).resolve().parent.parent
 AGENTS = ("nearest", "learner", "oracle", *patch_foraging.FACTORIES)
@@ -208,7 +209,7 @@ def main():
     C_IN = patch_foraging.HUMAN_C_IN if args.human_steps else None
     agents = (args.mode == "report") if args.agents is None else args.agents
     recs = records(args.code, args.mode, args.workers, agents)
-    out = Path(args.out) if args.out else ROOT / "results" / f"pilot_{args.code}_{args.mode}.png"
+    out = Path(args.out) if args.out else figure_paths.figure_path("agents", f"pilot_{args.code}_{args.mode}.png")
     text = format_report(args.code, args.mode, recs)
     plot(args.code, args.mode, recs, out)
     out.with_suffix(".txt").write_text(text + "\n")

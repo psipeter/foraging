@@ -52,26 +52,26 @@ def one(name):
     return name, out
 
 
-FINAL_ONLY = ("TUT_S1", "TUT_M1")          # the tutorial's timed phase counts its final selection alone (selectionScoreFinalOnly)
-
-
 def selection_points(name, draws=20000):
-    """(random, perfect): the selection points of a session's bar arrows. `perfect` is 100 per scored selection; `random` is the expected score of picking `selectionPicks` bushes of each grid at random,
-    scored as the game does (`selection.top_k_score`: 0 for the grid's expected random pick, 100 for the best picks, floored at 0) averaged over `draws` draws. A scored selection is every set of the
-    session's pool (the tutorial's phase: only the last, the final selection)."""
+    """(random, perfect): the selection points of a session's bar arrows. Everything comes from the session's own config, so a change of the maximum per selection (`selectionTopKPoints`), of the number
+    of selections (the pool's sets) or of the picks (`pickCount`) needs only a rerun of `selection`: `perfect` is `selectionTopKPoints` per scored selection; `random` is the expected score of picking
+    `pickCount` bushes of each grid at random, scored as the game does (`selection.top_k_score`: 0 for the grid's expected random pick, the maximum for the best picks, floored at 0) averaged over `draws`
+    draws. A scored selection is every set of the session's pool (`selectionScoreFinalOnly`, the tutorial's timed phase: only the last, the final selection)."""
     import glob
     from selection import top_k_score
     path = glob.glob(str(STREAMING / name.split("_")[0] / f"{name}_seed*.ranking.json"))[0]
     pool = json.loads(Path(path).read_text())
     k = int(pool.get("pickCount", 5))
-    sets = pool["sets"][-1:] if name in FINAL_ONLY else pool["sets"]
+    params = worldmod.load_session(name)
+    scale = float(params.selection_top_k_points)
+    sets = pool["sets"][-1:] if params.selection_score_final_only else pool["sets"]
     rng = np.random.default_rng(0)
     total = 0.0
     for st in sets:
         values = np.array([b["value"] for b in st["bushes"]])
         picks = rng.random((draws, len(values))).argsort(axis=1)[:, :k]
-        total += float(np.mean([top_k_score(values[p], values, k) for p in picks]))
-    return int(round(total)), 100 * len(sets)
+        total += float(np.mean([top_k_score(values[p], values, k, scale) for p in picks]))
+    return int(round(total)), int(round(scale * len(sets)))
 
 
 def add_selection():

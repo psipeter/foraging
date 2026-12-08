@@ -17,21 +17,23 @@ REWARD_SCALE = 4.0                  # the best bush pays about this much, as in 
 VALUE_MAP = value_maps.wide_corner((1.0, 1.0), shape_share=0.5, base=0.7, scale=REWARD_SCALE, std=REWARD_STD)       # the additive rung: both features pay more when higher, both alike
 SECONDS = 180                    # 180 s (PI, 2026-11-17); the learner earns 1132 points at gain 1 on 40 worlds, the anchor 1125 (6.25 per second)
 FIRST_WORLD_SEED = 7001
-TILE_FIELDS = {"tilePlacement": "balanced", "tileSumTol": 1.0, "tileRadius": 45.0, "tileRampWidth": 14.0, "tileMoistureLevels": 4, "tileBushes": 7, "tileClusterRadius": 12.0, "tileClusterSpacing": 8.0}
+TILE_FIELDS = {"tilePlacement": "balanced", "tileSumTol": 1.0, "tileRadius": 45.0, "tileRampWidth": 14.0, "tileMoistureLevels": 4, "tileBushes": 15, "tileClusterRadius": 14.0, "tileClusterSpacing": 7.0, "tileArrangement": "hex"}          # 15 bushes on a hexagonal lattice of spacing 7 in a cluster of radius 14, turned at random per patch (PI, 2026-12-09, for the main sessions as for the tutorial's part 2; 7 bushes in radius 12 at spacing 8, random, before)
 FEEDBACK_FIELDS = {"rewardFeedbackMax": REWARD_SCALE, "pitchSemitoneRange": 12.0}      # popup size and pick pitch rise with the points up to the session's maximum (here the map's peak); the pitch spans an octave from 440 Hz in every session
 CROSSHAIR_RING_DEG = 3.5            # the harvest ring the crosshair becomes on a bush (SessionConfig.crosshairRingSizeDeg)
 CROSSHAIR_RADIUS = 7.0              # the hidden hit circle of the crosshair (degrees; SessionConfig.crosshairRadius)
 # the older selection design (a set of bushes on an arc after patch leavings, ordered-pair points; `selectionEvery` 1, `selectionBonusPerPair`, ...): kept in SELECTION_FIELDS for the template FOR_S1 only; docs/RETIRE_ARC_DESIGN.md
-SELECTION_TEXT = "Select the 5 most valuable bushes"           # the banner of a selection (a "selection" to participants), pilots and tutorial
+SELECTION_TEXT = "Select the {picks} most valuable bushes"           # the banner of a selection (a "selection" to participants), pilots and tutorial
 SELECTION_FIELDS = {"selectionEvery": 1, "selectionLeavings.Array.size": 0, "selectionMinBushes": 1, "selectionSets": 1, "selectionSeconds": 20.0, "selectionCooldown": 0.0, "selectionPoolSets": 30, "selectionSettleDepth": 0.0, "selectionBonusPerPair": 4.0, "selectionPointsMode": "pair_mean_value", "selectionCrosshairRadius": 1.0, "selectionStageDrop": 3.0, "selectionStageMargin": 4.0, "selectionStageWorldGray": 0.6, "selectionText": SELECTION_TEXT}
 
 
 # The dense selection of the pilots (2026-11-25, DECISIONS "Dense 5x5 selection grid" and "Build of the dense selection"): a selection at 30, 60, 90, 120 and 150 s of the session clock (soft: it waits for a harvest bout to end, 10 s at most),
 # the best 5 of a 5x5 grid of bushes (on a wall in front of the player; the camera does not move) picked in 30 s, scored 0 to 100 (every selection pays, so up to 500 over a session). The grids are planned by `scripts/dense_grid.py` (preset balanced).
 SELECTION_TIMES = (45.0, 90.0, 135.0, 180.0)          # four selections, one every 45 s (PI, 2026-12-04); a session of 180 s or less plays the last one as the final selection at its end (design/tabled.py)
+SELECTION_PICKS = 10                 # the bushes picked in a selection (PI, 2026-12-08; 5 before): the best 10 of the 81 of a 9 x 9 lattice (`docs/DECISIONS.md`: information against the number of picks)
+SELECTION_SECONDS = 45.0             # the seconds a selection allows (30 for five picks of 25): to be tuned from the PI's own playing
 DENSE_SELECTION_FIELDS = {"selectionDesign": "dense", "selectionTimes.Array.size": len(SELECTION_TIMES), **{f"selectionTimes.Array.data[{i}]": t for i, t in enumerate(SELECTION_TIMES)},
-                        "selectionMaxWait": 10.0, "selectionSeconds": 30.0, "selectionMissedSeconds": 30.0, "selectionPoolSets": len(SELECTION_TIMES), "selectionPicks": 5, "selectionGridSpacing": 7.0, "selectionGridDistance": 28.0, "selectionStageTilt": 90.0, "selectionStageDrop": -5.1,
-                        "selectionGridPreset": "balanced", "selectionTopKPoints": 100.0, "selectionPaid": "all",
+                        "selectionMaxWait": 10.0, "selectionSeconds": SELECTION_SECONDS, "selectionMissedSeconds": 30.0, "selectionPoolSets": len(SELECTION_TIMES), "selectionPicks": SELECTION_PICKS, "selectionGridPlan": "fine", "selectionGridNodes": 9, "selectionFitStage": True, "selectionGridSpacing": 7.0, "selectionGridDistance": 28.0, "selectionStageTilt": 90.0, "selectionStageDrop": -5.1,
+                        "selectionGridPreset": "balanced", "selectionTopKPoints": 200.0, "selectionPaid": "all",
                         "selectionPointsMode": "top_k", "selectionStageMargin": 5.5, "selectionText": SELECTION_TEXT, "selectionStyle": "minigame", "selectionCameraPitch": 40.0, "selectionCameraDistance": 46.0, "selectionCameraShift": 5.0, "selectionMarker": "ring", "selectionPickScale": 1.0, "selectionTileRadius": 40.0}
 
 

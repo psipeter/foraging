@@ -66,7 +66,7 @@ public class SessionConfig : ScriptableObject
     [Tooltip("A patch switch counts toward a selection only once the participant has harvested (taken a fruit from) at least this many different bushes since the last selection ended (since the session began, before the first), so no selection comes before they have seen what a bush pays and none follows another without foraging in between.")]
     [FormerlySerializedAs("rankingMinBushes")] [SerializeField] private int selectionMinBushes = 1;
     [Tooltip("The line shown at the top of the screen during a selection.")]
-    [FormerlySerializedAs("rankingText")] [SerializeField] private string selectionText = "Select the 5 most valuable bushes. 100 points available.";
+    [FormerlySerializedAs("rankingText")] [SerializeField] private string selectionText = "Select the {picks} most valuable bushes. 100 points available.";
     [Tooltip("Bushes per set. Read by scripts/selection.py.")]
     [FormerlySerializedAs("rankingSetSize")] [SerializeField] private int selectionSetSize = 5;
     [Tooltip("Degrees from the leftmost to the rightmost bush centre (the arc is symmetric about the heading). The outermost centres must stay inside the view of a 4:3 window, so at least half of each bush is on screen without turning: scripts/selection.py checks. Read by scripts/selection.py.")]
@@ -97,12 +97,22 @@ public class SessionConfig : ScriptableObject
     [FormerlySerializedAs("rankingMaxWait")] [SerializeField] private float selectionMaxWait = 10f;
     [Tooltip("Dense design (selectionDesign 'dense'): how many bushes the participant picks (harvests) in a selection of the grid, the best of the 25.")]
     [FormerlySerializedAs("rankingPicks")] [SerializeField] private int selectionPicks = 5;
-    [Tooltip("Dense design: the distance in world units between neighbouring bushes of the 5x5 grid on the stage. Read by scripts/selection.py.")]
+    [Tooltip("Dense design: the distance in world units between neighbouring bushes of the grid on the stage. Read by scripts/selection.py.")]
     [FormerlySerializedAs("rankingGridSpacing")] [SerializeField] private float selectionGridSpacing = 7f;
     [Tooltip("Dense design: the distance from the player to the middle of the grid (world units, along the heading). Read by scripts/selection.py.")]
     [FormerlySerializedAs("rankingGridDistance")] [SerializeField] private float selectionGridDistance = 18f;
     [Tooltip("No longer read (2026-12-02): the five grids are planned by scripts/grid_schedule.py, which has no presets. Kept so the assets keep their field.")]
     [FormerlySerializedAs("rankingGridPreset")] [SerializeField] private string selectionGridPreset = "balanced";
+    [Tooltip("Dense design: how the grids are planned (scripts/selection.py, `selection_grid_plan`; the pool file carries the result, this names how it was made): empty or \"zoom\" the 5x5 grids whose spacing shrinks over the selections, \"constant\" one spacing, \"fine\" one lattice over the whole feature square, the same at every selection (scripts/fine_lattice.py).")]
+    [SerializeField] private string selectionGridPlan = "";
+    [Tooltip("The 'fine' plan: the nodes along each axis of the lattice (0 = 9). Read by scripts/selection.py.")]
+    [SerializeField] private int selectionGridNodes = 0;
+    [Tooltip("Size the stage to each set's bushes: the middle hexagon gets the radius at which the bushes' footprints and half a ramp lie on it, and the camera is moved back along its view line until every bush is inside selectionViewRect (a lattice of 81 bushes is wider than the 5x5 grid selectionTileRadius and selectionCameraDistance were set for). Off: those two fixed values.")]
+    [SerializeField] private bool selectionFitStage = false;
+    [Tooltip("The part of the screen the fitted stage's bushes may use (selectionFitStage): xmin, ymin, xmax, ymax as shares of the screen width and height. The hints at the bottom may overlap the corners.")]
+    [SerializeField] private Vector4 selectionViewRect = new Vector4(0.03f, 0.05f, 0.97f, 0.95f);
+    [Tooltip("The fitted stage (selectionFitStage): world units added to the hexagon's radius beyond the bushes' footprints and half a ramp.")]
+    [SerializeField] private float selectionHexMargin = 1f;
     [Tooltip("Dense design: points a selection is worth at most (the 'top_k' points mode: 100 x (picked sum - expected sum of a random pick) / (best sum - expected sum), from 0).")]
     [FormerlySerializedAs("rankingTopKPoints")] [SerializeField] private float selectionTopKPoints = 100f;
     [Tooltip("Dense design: which selections pay: 'all' (the default) = every selection pays, so five selections give up to 5 x selectionTopKPoints; 'one' = one selection, drawn from the world seed, pays its points.")]
@@ -526,6 +536,11 @@ public class SessionConfig : ScriptableObject
     public float[] SelectionTimes => selectionTimes ?? new float[0];
     public float SelectionMaxWait => selectionMaxWait;
     public int SelectionPicks => selectionPicks;
+    public string SelectionGridPlan => string.IsNullOrEmpty(selectionGridPlan) ? "zoom" : selectionGridPlan;
+    public int SelectionGridNodes => selectionGridNodes;
+    public bool SelectionFitStage => selectionFitStage;
+    public Vector4 SelectionViewRect => selectionViewRect;
+    public float SelectionHexMargin => selectionHexMargin;
     public float SelectionGridSpacing => selectionGridSpacing;
     public float SelectionGridDistance => selectionGridDistance;
     public string SelectionGridPreset => string.IsNullOrEmpty(selectionGridPreset) ? "balanced" : selectionGridPreset;

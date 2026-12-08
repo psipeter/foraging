@@ -27,7 +27,7 @@ MonoBehaviour:
   selectionEvery: 1
   selectionLeavings: 0100000002000000
   selectionSets: 1
-  selectionSeconds: 30
+  selectionSeconds: 45
   selectionFinal: 1
   selectionScoreFinalOnly: 1
   selectionUntimedBreaks: 2
@@ -54,11 +54,16 @@ MonoBehaviour:
   selectionPlusMinSeparation: 0.08
   selectionTimes: []
   selectionMaxWait: 10
-  selectionPicks: 5
+  selectionPicks: 10
   selectionGridSpacing: 7
   selectionGridDistance: 28
   selectionGridPreset: balanced
-  selectionTopKPoints: 100
+  selectionGridPlan: fine
+  selectionGridNodes: 9
+  selectionFitStage: 1
+  selectionViewRect: {x: 0.03, y: 0.05, z: 0.97, w: 0.95}
+  selectionHexMargin: 1
+  selectionTopKPoints: 200
   selectionPaid: all
   selectionRimScale: 1.15
   selectionRimBoost: 3
@@ -98,9 +103,9 @@ MonoBehaviour:
   scoreCaptionSelection: Points earned from tests
   scoreNote: 
   scoreBarMarks:
-  - 348
-  - 742
-  scoreMoneyPer100Points: 0.05
+  - 378
+  - 873
+  scoreMoneyPer100Points: 0.03
   scoreStarHints:
   - You earned less than the unselective forager, who takes every nearby bush. To
     improve, spend more time harvesting from nearby bushes.
@@ -123,10 +128,10 @@ MonoBehaviour:
     or unselect. Enter: confirm'
   rewardFunction:
     bumps:
-    - centerShape: 1
-      centerColor: 0
-      width: 0.3396819
-      widthColor: 0.6793638
+    - centerShape: 0.65
+      centerColor: 0.35
+      width: 0.18502103
+      widthColor: 0.37004206
       angle: 0
       height: 6
   rewardStd: 0.5
@@ -219,17 +224,17 @@ MonoBehaviour:
   layout: tiles
   assignment: tiles
   rewardStage: 
-  designJson: '{"calibrator": 2, "cell": "tutorial", "experiment": "TUT", "index":
-    1, "instance": "TUT_M1", "knobs": {"aspect": 2.0, "class": "additive", "corner":
-    [0, 1], "gini": 0.5, "travel_time": 5.0, "world_seed": 9102}, "transposed": true,
-    "tutorial": true, "value_map": {"bumps": [{"angle": 0.0, "center_color": 0.0,
-    "center_shape": 1.0, "height": 6.0, "width": 0.33968190049476993, "width_color":
-    0.67936380098954}], "equaliser": {"type": "gain", "value": 1.0}, "noise": {"sd":
-    0.5, "type": "flat"}}, "value_map_descriptors": {"effective_weight_color": 1.6803,
-    "effective_weight_shape": 4.2876, "effective_weight_total": 5.968, "fraction_above_half_max":
-    0.2516, "gini": 0.5, "interaction": 0.0701, "log_interaction": 0.0, "max": 6.0,
-    "mean": 1.8641, "min": 0.0267, "nonlinearity": 0.1068, "range": 5.9733, "shape_share":
-    0.7184}, "world_seed": 9102}'
+  designJson: '{"calibrator": 3, "cell": "tutorial", "experiment": "TUT", "index":
+    1, "instance": "TUT_M1", "knobs": {"aspect": 2.0, "at": [0.35, 0.65], "class":
+    "stretched", "gini": 0.5, "travel_time": 4.0, "world_seed": 9102}, "transposed":
+    true, "tutorial": true, "value_map": {"bumps": [{"angle": 0.0, "center_color":
+    0.35, "center_shape": 0.65, "height": 6.0, "width": 0.18502102773723772, "width_color":
+    0.37004205547447544}], "equaliser": {"type": "gain", "value": 1.0}, "noise":
+    {"sd": 0.5, "type": "flat"}}, "value_map_descriptors": {"effective_weight_color":
+    3.0761, "effective_weight_shape": 7.9534, "effective_weight_total": 11.0295,
+    "fraction_above_half_max": 0.2783, "gini": 0.5, "interaction": 0.0855, "log_interaction":
+    0.0, "max": 6.0, "mean": 1.9508, "min": 0.0027, "nonlinearity": 0.6455, "range":
+    5.9973, "shape_share": 0.7211}, "world_seed": 9102}'
   shapeVaries: 1
   shapeWhenFixed: 0.5
   colorVaries: 1
@@ -249,8 +254,8 @@ MonoBehaviour:
   tileMoistureLevels: 4
   tileBushes: 5
   tileClusterRadius: 10
-  tileClusterSpacing: 8
-  tileArrangement: random
+  tileClusterSpacing: 7
+  tileArrangement: hex
   tilePlacement: balanced
   tileCoverageMin: 0
   tileStartSpreadMin: 0

@@ -131,6 +131,17 @@ public class DataLogger : MonoBehaviour
 
         string group = StudyGroup.Current(out string groupSource);
         LogEvent("study_group", payload: Json.Obj(("group", group), ("source", groupSource)));         // the counterbalance group whose session list is being played
+        if (GameManager.ActiveExperiment != null && GameManager.ActiveExperiment.ShuffleSessions && GameManager.AllSessionConfigs != null)
+        {
+            var names = new List<string>();
+            foreach (SessionConfig played in GameManager.AllSessionConfigs)
+            {
+                names.Add(Json.Quote(played != null ? played.name : ""));
+            }
+
+            LogEvent("session_order", payload: Json.Obj(("order", new Json.Raw("[" + string.Join(",", names) + "]")), ("index", GameManager.CurrentSessionIndex)));          // the participant's shuffled session order (SessionOrder)
+        }
+
         LogEvent("look_sensitivity", payload: Json.Obj(("multiplier", LookSpeed.Multiplier), ("source", "start")));        // the participant's mouse look speed (LookSpeed) as the session begins
         LogEvent("graphics", payload: Json.Obj(("device", SystemInfo.graphicsDeviceName), ("api", SystemInfo.graphicsDeviceType.ToString()),
             ("memory_mb", SystemInfo.graphicsMemorySize)));      // slow-session reports: was the browser drawing on a GPU?

@@ -7,7 +7,7 @@ The instruction page and the hints are `instructions_S1.txt` and `hints_S1.txt`,
 from pathlib import Path
 
 import value_maps
-from design.common import score_bar_fields
+from design.common import BONUS_PER_100_POINTS, score_bar_fields
 from design import Instance
 from design.FOR import REWARD_STD as FOR_REWARD_STD, ALLOW_PAUSE, DENSE_SELECTION_FIELDS, SELECTION_TEXT, CROSSHAIR_RADIUS, CROSSHAIR_RING_DEG, FEEDBACK_FIELDS, SELECTION_FIELDS, _fields
 
@@ -19,9 +19,10 @@ TEMPLATE_SESSION = "FOR_S1"             # copied only when the session has no as
 
 TIMED_SECONDS = 90                             # the length of the timed lesson at the end of the tutorial (a config value; the popup says it: `{seconds}`): the clock is held and hidden until the `!start_clock` hint is dismissed (`clockHeldAtStart`), then runs this long and ends the session
 SECONDS = TIMED_SECONDS
-TILE_CLUSTER_RADIUS, TILE_CLUSTER_SPACING = 10.0, 8.0        # a tighter cluster than FOR (15 and 10): five bushes close together (PI, 2026-12-04)
-TRAVEL_SECONDS = 4.0                           # the walk between neighbouring clusters (FOR 5 s): the tile radius follows from it and the cluster radius (`factors.travel_time_settings`)
-TILE_BUSHES = 5                                # bushes per patch in the tutorial (FOR and the pilots: 9): more distinct in feature space, and a whole patch can be harvested and compared with the memory aid on (PI, 2026-12-04; the cell is not recalibrated)
+TILE_CLUSTER_RADIUS, TILE_CLUSTER_SPACING = 14.0, 7.0        # a tight cluster: fifteen bushes within 14 units of the patch's middle, on a hexagonal lattice of spacing 7, turned at random per patch (PI, 2026-12-08; five bushes within 10, 8 apart before)
+TRAVEL_SECONDS = 4.0                           # the walk between neighbouring clusters, in both parts (FOR 5 s; the table's cells say 4.0 too since 2026-12-08): the tile radius follows from it and the cluster radius (`factors.travel_time_settings`)
+TILE_BUSHES = 15                               # bushes per patch in the tutorial's part 2 (PI, 2026-12-08; the pilots' 7 to 9): fifteen within a tight cluster
+PART1_BUSHES, PART1_CLUSTER_RADIUS, PART1_CLUSTER_SPACING = 5, 10.0, 7.0          # part 1 keeps 5 bushes per patch (PI, 2026-12-09): the participant must harvest two patches empty, which with 15 would take too long; the same hexagonal lattice, in a cluster of radius 10
 SUN_START_ELEVATION = 62.0                     # the sun starts at solar noon (90 - |latitude - declination| = 62 at the defaults), so the untimed start, where the sun is held, is bright; the timed part then runs noon to dusk
 TUT_SCHEDULE = {"selectionTimes.Array.size": 0, "selectionLeavings.Array.size": 2, "selectionLeavings.Array.data[0]": 1, "selectionLeavings.Array.data[1]": 2, "selectionPoolSets": 3, "selectionUntimedBreaks": 2, "selectionFinal": True, "selectionScoreFinalOnly": True}      # the pilots' dense selection (design/FOR.py) played once, at the first patch leaving (PI, 2026-12-04; it was at 30 s and 90 s of the session clock, which is held at the start of the tutorial now)
 CONTROLS_REMINDER = "Mouse / Arrows: look. + / -: look sensitivity. W / S: walk. Space: hold to harvest" + (". Escape: pause" if ALLOW_PAUSE else "")      # the bar at the bottom of the screen for the whole tutorial ("Key: action" pairs, `InstructionsPanel.FormatControls`)
@@ -157,7 +158,9 @@ Selection
 
 We will sometimes give you **tests** to see how well you've learned the world's **rule**.
 
-In these tests, **select** the most valuable bushes based on what you've learned.
+In each test, a grid of bushes appears. **Select** the {picks} you think are the most valuable, based on what you've learned.
+
+A pick is scored by its **value**: a bush that is almost the best earns almost as many points.
 
 Press [Enter] to continue
 
@@ -233,7 +236,8 @@ Press [Enter] to continue
 @selection_start 1
 Selection
 
-**Select** the most valuable bushes based on what you learned
+**Select** the {picks} most valuable bushes of the grid based on what you learned
+A pick is scored by its **value**: a bush that is almost the best earns almost as many points
 Move the cursor with the [Mouse] or [Arrows]
 Press [Space] or [Click] on a bush to select or unselect it
 Press [Enter] to confirm your choices
@@ -243,7 +247,7 @@ Press [Enter] to continue
 @selection_end 1
 Selection
 
-You earn up to **100 points** for selecting better bushes
+You earn up to **{test_points} points** for selecting better bushes
 These **hidden** points are added at the end of the session
 
 Press [Enter] to continue
@@ -273,15 +277,15 @@ def instances():
     import world
     c = next(c for c in tabled.realized(CODE)["cells"] if c["id"] == 1 and c["status"] == "ok")          # cell 1 is S1 (cell 2 is Part 2: `part_two`)
     m, s = c["map"], c["settings"]
-    tile_radius = factors.travel_time_settings(world.load_session(TEMPLATE_SESSION, tile_cluster_radius=TILE_CLUSTER_RADIUS), TRAVEL_SECONDS)["tile_radius"]      # not the realised cell's (5 s, radius 15)
+    tile_radius = factors.travel_time_settings(world.load_session(TEMPLATE_SESSION, tile_cluster_radius=PART1_CLUSTER_RADIUS), TRAVEL_SECONDS)["tile_radius"]      # not the realised cell's (5 s, radius 15)
     base = value_maps.ValueMap(tuple(value_maps.Bump(**b) for b in m["bumps"]), {**m["noise"], "sd": FOR_REWARD_STD}, m["equaliser"])          # the noise of the build (FOR.REWARD_STD), not the one the cell was realised at
     out = []
     for kind, valuemap in (("S", base), ("M", base.transposed())):
-        fields = _fields({"tileRadius": tile_radius, "tileBushes": TILE_BUSHES, "tileClusterRadius": TILE_CLUSTER_RADIUS, "tileClusterSpacing": TILE_CLUSTER_SPACING}, c["world_seed"], valuemap)
+        fields = _fields({"tileRadius": tile_radius, "tileBushes": PART1_BUSHES, "tileClusterRadius": PART1_CLUSTER_RADIUS, "tileClusterSpacing": PART1_CLUSTER_SPACING, "tileArrangement": "hex"}, c["world_seed"], valuemap)
         out.append(Instance(f"{CODE}_{kind}1", fields,
                      {"sessionDuration": SECONDS, "instructionsFile": f"Experiments/{CODE}/instructions_S1.txt", "hintsFile": f"Experiments/{CODE}/hints_S1.txt", "sessionLabel": LABEL, "controlsReminder": CONTROLS_REMINDER, "controlsReminderSelection": CONTROLS_REMINDER_SELECTION,
                       "scoreCaptionForaging": "Points earned from harvesting bushes", "scoreCaptionSelection": "Points earned from tests",
-                      "scoreNote": "", "scoreMoneyPer100Points": 0.05, **score_bar(kind),
+                      "scoreNote": "", "scoreMoneyPer100Points": BONUS_PER_100_POINTS, **score_bar(kind),
                       "isPractice": True, "clockHeldAtStart": True, "patchWalls": 2, "memoryAid": True, "memoryAidFruitAlpha": 0.95, "memoryAidFruitGray": 0.0, "memoryAidCanopyAlpha": 0.95, "memoryAidCanopyGray": 0.0, "memoryAidLabelFullSizeDistance": 15.0, "sunStartElevation": SUN_START_ELEVATION, "crosshairRadius": CROSSHAIR_RADIUS, "crosshairRingSizeDeg": CROSSHAIR_RING_DEG, **FEEDBACK_FIELDS, "rewardFeedbackMax": float(c["feedback_max"]), **SELECTION_FIELDS, **{k: v for k, v in DENSE_SELECTION_FIELDS.items() if not k.startswith("selectionTimes")}, **TUT_SCHEDULE, "selectionText": ""},
                      {"experiment": CODE, "index": 1, "cell": "tutorial", "tutorial": True, "knobs": c["knobs"], "world_seed": c["world_seed"], "calibrator": c["calibrator"], "transposed": kind == "M", **valuemap.describe()}))
     out.extend(part_two())
@@ -294,11 +298,15 @@ def part_two():
     from design import tabled
     out = []
     cell = next(c for c in tabled.realized(CODE)["cells"] if c["id"] == 2 and c["status"] == "ok")
+    import factors
+    import world
+    tile_radius = factors.travel_time_settings(world.load_session(TEMPLATE_SESSION, tile_cluster_radius=TILE_CLUSTER_RADIUS), TRAVEL_SECONDS)["tile_radius"]           # part 2's patches (part 1's are `PART1_*`)
     for inst in tabled.instances_of(CODE, data={"cells": [cell]}, mirrors=True):
         kind = inst.name.split("_")[1][0]
         fields = {**inst.session_fields, "instructionsFile": f"Experiments/{CODE}/instructions_S2.txt", "isPractice": True, "sessionLabel": LABEL,
                   "scoreCaptionForaging": "Points earned from harvesting bushes", "scoreCaptionSelection": "Points earned from tests", "scoreNote": "**Payment** is based on total points earned", **score_bar_fields(f"{CODE}_{kind}2")}
-        out.append(Instance(f"{CODE}_{kind}2", inst.fields, fields, {**inst.design, "experiment": CODE, "index": 2, "cell": "tutorial part 2", "tutorial": True}))
+        patches = {"tileRadius": tile_radius, "tileBushes": TILE_BUSHES, "tileClusterRadius": TILE_CLUSTER_RADIUS, "tileClusterSpacing": TILE_CLUSTER_SPACING, "tileArrangement": "hex"}
+        out.append(Instance(f"{CODE}_{kind}2", {**inst.fields, **patches}, fields, {**inst.design, "experiment": CODE, "index": 2, "cell": "tutorial part 2", "tutorial": True}))
     return out
 
 

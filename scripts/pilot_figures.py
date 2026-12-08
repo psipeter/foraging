@@ -1,7 +1,7 @@
 """The two key figures of the pilots on the pilots' value maps: `trends` and `grids`.
 
-    pilot_figures.py trends [--group A|B] [--out docs/pilots/pilot_trends_A.png]
-    pilot_figures.py grids  [--group A|B] [--out docs/pilots/pilot_selection_A.png]
+    pilot_figures.py trends [--group A|B] [--out figures/pilots/pilot_trends_A.png]
+    pilot_figures.py grids  [--group A|B] [--out figures/pilots/pilot_selection_A.png]
 
 `trends`: one row per experiment (Complexity PCX, Spacing PSC, Sparsity PSP), the three sessions' maps in columns (the fixed 0 to 9 fruit scale; a contour at half the peak; the world's bushes
 as dots: the world is generated with the map, so the dots are the bushes the participant would see), and a fourth panel with the descriptors across the three sessions (map Gini, bush Gini,
@@ -24,8 +24,9 @@ import pilot_report
 import sim
 import value_maps
 from world import load_session
+import figure_paths
 
-DOCS = Path(__file__).resolve().parent.parent / "docs" / "pilots"
+DOCS = figure_paths.figure_dir("pilots")                  # (moved from docs/pilots on 2026-12-08: all figures are under figures/)
 EXPERIMENTS = (("PCX", "Complexity", "interaction"), ("PSC", "Spacing", "travel time"), ("PSP", "Sparsity", "Gini"))
 METRICS = (("gini", "map Gini", "#1f77b4"), ("bush_gini", "bush Gini", "#17becf"), ("interaction", "interaction", "#d62728"), ("nonlinearity", "nonlinearity", "#2ca02c"))
 

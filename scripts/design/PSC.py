@@ -8,6 +8,7 @@ CODE = "PSC"
 TITLE = "Study B"                 # what participants see (the menu, the screens); our name for it is NAME
 NAME = "Spacing study"
 REQUIRES = ("PCX",)
+ENABLED = False                   # hidden for the next pilot iteration (PI, 2026-12-08): the menu offers TUT and PCX only. The design, table, realised cells, assets and files stay; `build_experiment.py` takes it out of the catalog; it stays in `counterbalance.SEQUENCE` (it comes after PCX, so the alternation of TUT and PCX does not change). To bring it back: remove this line and rebuild.
 TEMPLATE_SESSION = "FOR_S1"
 
 

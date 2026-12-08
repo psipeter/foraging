@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2b3a30ec311e097feb7c70c7fe4e6d29, type: 3}
   m_Name: PCX_S2
   m_EditorClassIdentifier: Assembly-CSharp::SessionConfig
-  sessionDuration: 180
+  sessionDuration: 300
   worldSeed: 9202
   isPractice: 0
   freezeSun: 0
@@ -27,19 +27,19 @@ MonoBehaviour:
   selectionEvery: 1
   selectionLeavings: 
   selectionSets: 1
-  selectionSeconds: 30
-  selectionFinal: 1
+  selectionSeconds: 45
+  selectionFinal: 0
   selectionScoreFinalOnly: 0
   selectionUntimedBreaks: 0
   selectionCooldown: 0
   selectionSettleDepth: 0
-  selectionPoolSets: 4
+  selectionPoolSets: 5
   selectionFadeSeconds: 0.4
   selectionGraySeconds: 0.25
   selectionFruitSeconds: 0.05
   selectionLastSeconds: 10
   selectionMinBushes: 1
-  selectionText: Select the 5 most valuable bushes
+  selectionText: Select the {picks} most valuable bushes
   selectionSetSize: 5
   selectionArcSpan: 84
   selectionDistance: 16
@@ -53,15 +53,22 @@ MonoBehaviour:
   selectionPlusDifficulty: free
   selectionPlusMinSeparation: 0.08
   selectionTimes:
-  - 45
+  - 30
   - 90
-  - 135
+  - 150
+  - 210
+  - 270
   selectionMaxWait: 10
-  selectionPicks: 5
+  selectionPicks: 10
   selectionGridSpacing: 7
   selectionGridDistance: 28
   selectionGridPreset: balanced
-  selectionTopKPoints: 100
+  selectionGridPlan: fine
+  selectionGridNodes: 9
+  selectionFitStage: 1
+  selectionViewRect: {x: 0.03, y: 0.05, z: 0.97, w: 0.95}
+  selectionHexMargin: 1
+  selectionTopKPoints: 200
   selectionPaid: all
   selectionRimScale: 1.15
   selectionRimBoost: 3
@@ -101,9 +108,9 @@ MonoBehaviour:
   scoreCaptionSelection: 
   scoreNote: 
   scoreBarMarks:
-  - 818
-  - 1826
-  scoreMoneyPer100Points: 0.05
+  - 1480
+  - 4208
+  scoreMoneyPer100Points: 0.03
   scoreStarHints:
   - You earned less than the unselective forager, who takes every nearby bush. To
     improve, spend more time harvesting from nearby bushes.
@@ -224,7 +231,7 @@ MonoBehaviour:
   rewardStage: 
   designJson: '{"calibrator": 3, "cell": 2, "experiment": "PCX", "index": 2, "instance":
     "PCX_S2", "knobs": {"aspect": 0.5, "at": [0.712, 0.288], "class": "stretched",
-    "gini": 0.5, "travel_time": 5.0, "world_seed": 9202}, "nuisance_draw": 0, "transposed":
+    "gini": 0.5, "travel_time": 4.0, "world_seed": 9202}, "nuisance_draw": 0, "transposed":
     false, "value_map": {"bumps": [{"angle": 0.0, "center_color": 0.288, "center_shape":
     0.712, "height": 6.0, "width": 0.2034385510766614, "width_color": 0.40687710215332273}],
     "equaliser": {"type": "gain", "value": 1.0}, "noise": {"sd": 0.5, "type": "flat"}},
@@ -247,13 +254,13 @@ MonoBehaviour:
   fruitExposureCompensation: 1
   canopyTintDark: {r: 0.55, g: 0.7, b: 0.65, a: 1}
   canopyTintLight: {r: 1.3, g: 1.2, b: 1.3, a: 1}
-  tileRadius: 46.33236
+  tileRadius: 42.14657
   tileRampWidth: 14
   tileMoistureLevels: 4
-  tileBushes: 7
-  tileClusterRadius: 12
-  tileClusterSpacing: 8
-  tileArrangement: random
+  tileBushes: 15
+  tileClusterRadius: 14
+  tileClusterSpacing: 7
+  tileArrangement: hex
   tilePlacement: balanced
   tileCoverageMin: 0
   tileStartSpreadMin: 0

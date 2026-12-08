@@ -52,7 +52,7 @@ def tile_overrides():
     measured in the layout the sessions are built with, not in that of the template asset (FOR_S1). TUT S1 sets its own in `design/TUT.py` and takes only the realised map."""
     from design import FOR
     import re
-    keys = ("tileBushes", "tileClusterRadius", "tileClusterSpacing")
+    keys = ("tileBushes", "tileClusterRadius", "tileClusterSpacing", "tileArrangement")
     return {re.sub(r"([A-Z])", lambda m: "_" + m.group(1).lower(), k): FOR.TILE_FIELDS[k] for k in keys}
 
 

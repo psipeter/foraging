@@ -7,7 +7,7 @@ using UnityEngine.Rendering.Universal;
 
 // A selection break: a selection played in place, inside a foraging session, so the participant stays in the foraging stage (SessionConfig.selection*,
 // docs/DECISIONS.md "FOR: selection breaks inside the session"). The pilots' design is dense: at the scheduled times (`selectionTimes` of the session clock, waiting up to
-// `selectionMaxWait` for a harvest bout to end) the real bushes fade to grayscale (and cannot be aimed at) and a stage rises in front of the player: a 5x5 grid of selection bushes
+// `selectionMaxWait` for a harvest bout to end) the real bushes fade to grayscale (and cannot be aimed at) and a stage rises in front of the player: a grid of selection bushes (the pilots' fine lattice: 9x9, 81 bushes; the first 5x5 grid had 25)
 // on a wall (`selectionStageTilt`; the player's camera never moves), the grid's orientation cycling over the four reversals. The player aims at bushes (stationary, any bush in
 // view, a started harvest is finished) and picks the best `selectionPicks` of the 25 in `selectionSeconds`. The session clock is held while a break runs (SunController.ClockHeld) and
 // a second countdown shows the selection's own seconds; outcomes are hidden and the selection bushes pay nothing (zero fruit rewards), so the score does not move; the selection is
@@ -40,7 +40,7 @@ public class SelectionBreak : MonoBehaviour
         public string format;
         public float tieTolerance;
         public int fruitCount;
-        public string layout;                 // "grid": the dense design (25 bushes on a lattice, `pickCount` of them picked); else an arc
+        public string layout;                 // "grid": the dense design (a lattice of bushes, 81 in the fine plan, `pickCount` of them picked); else an arc
         public int pickCount;
         public float[] treePos;
         public float[] canopyRadius;
@@ -633,6 +633,11 @@ public class SelectionBreak : MonoBehaviour
         }
 
         int ground = new System.Random(_config.WorldSeed * 31 + _breakNumber * 7 + indexInBreak).Next(Mathf.Max(_config.TileMoistureLevels, 2));        // the middle tile's ground level, seeded: the same for every participant of a session
+        if (_config.SelectionFitStage)
+        {
+            _stage.FitToBushes(created);                    // the fine lattice is wider than the 5x5 the fixed radius and camera were set for
+        }
+
         _stage.SetGround(ground, _config.WorldSeed * 31 + _breakNumber * 7 + indexInBreak + 1);
         var sunRng = new System.Random(_config.WorldSeed * 31 + _breakNumber * 7 + indexInBreak + 2);
         float sunPitch = Mathf.Lerp(_config.SelectionLightPitchRange.x, _config.SelectionLightPitchRange.y, (float)sunRng.NextDouble());
@@ -1240,7 +1245,7 @@ public class SelectionBreak : MonoBehaviour
             Color plate = new Color(0.06f, 0.067f, 0.09f, 0.55f);
             if (!string.IsNullOrEmpty(_config.SelectionText))          // (an empty selectionText: no banner, the tutorial's objective says it)
             {
-                string bannerText = UiStyle.Chips(_config.SelectionText);          // [Key] in the text is a key chip
+                string bannerText = UiStyle.Chips(_config.SelectionText.Replace("{picks}", _pickTarget.ToString()));          // `{picks}`: the bushes to pick          // [Key] in the text is a key chip
                 TextMeshProUGUI banner = UiStyle.Label(_hud.transform, "Banner", bannerText, 32f, TextAlignmentOptions.Center, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), Color.white);
                 banner.font = UiStyle.BoldFont != null ? UiStyle.BoldFont : banner.font;
                 float bannerWidth = Mathf.Clamp(banner.GetPreferredValues(bannerText, 4000f, 0f).x + 100f, 560f, 1700f);          // the plate is as wide as its line

@@ -18,6 +18,8 @@ public class ExperimentConfig : ScriptableObject
     [SerializeField] private List<SessionConfig> sessions = new List<SessionConfig>();
     [Tooltip("Group B's sessions in play order (the mirrored value maps, `scripts/counterbalance.py`); empty: group B plays `sessions` too. The server assigns the group at the first login (`StudyGroup`).")]
     [SerializeField] private List<SessionConfig> sessionsB = new List<SessionConfig>();
+    [Tooltip("Play the sessions in an order drawn for each participant (`SessionOrder`: seeded by the participant, the same on a resume, no two sessions of one complexity next to each other) instead of the list's order. PCX: every participant plays all six sessions.")]
+    [SerializeField] private bool shuffleSessions = false;
     [Tooltip("Whether the points earned here are added to the total the menu and the completion screens show. Off for a tutorial or other practice, whose points pay nothing.")]
     [SerializeField] private bool countsTowardTotal = true;
 
@@ -43,6 +45,15 @@ public class ExperimentConfig : ScriptableObject
     public List<SessionConfig> SessionsFor(string group)
     {
         return group == StudyGroup.B && sessionsB.Count > 0 ? sessionsB : sessions;
+    }
+
+    public bool ShuffleSessions => shuffleSessions;
+
+    // The sessions in the order this participant plays them: `SessionsFor(group)`, shuffled by `SessionOrder` when `shuffleSessions` is set.
+    public List<SessionConfig> PlayOrderFor(string group, string participantId)
+    {
+        List<SessionConfig> listed = SessionsFor(group);
+        return shuffleSessions ? SessionOrder.Of(listed, participantId, code) : listed;
     }
 
     public int SessionCount => sessions.Count;

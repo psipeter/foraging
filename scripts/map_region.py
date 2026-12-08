@@ -1,7 +1,7 @@
 """Which (sparsity, complexity) pairs the Gaussian family of `value_maps` can make (docs/SESSION_FACTORS_PLAN.md, milestone 3, step 1): sample the family, describe each map, and show
 the reachable region of (Gini, interaction), the two numbers the map calibrator will be asked to hit.
 
-    ./venv/bin/python scripts/map_region.py [--n 6000] [--seed 0] [--out docs/value_map_region.png]
+    ./venv/bin/python scripts/map_region.py [--n 6000] [--seed 0] [--out figures/value_maps/value_map_region.png]
 
 The family: a Gaussian with its centre anywhere on the plane (a corner or an edge a fifth of the time), a short axis `across` from 0.05 to 1.5, an `aspect` from 1 to 6 and an angle (axis-aligned half
 the time, else 0 to 90 degrees; the other signs mirror these). Everything is computed on the grid of `value_maps` (61 x 61 here, which is within 2 percent of the 101 x 101 of the reference examples).
@@ -13,6 +13,7 @@ from pathlib import Path
 import numpy as np
 
 import value_maps as vm
+import figure_paths
 
 GRID = 61
 BINS = (0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0)
@@ -80,7 +81,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--n", type=int, default=6000)
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--out", default=str(Path(__file__).resolve().parent.parent / "docs" / "value_map_region.png"))
+    ap.add_argument("--out", default=str(figure_paths.figure_path("value_maps", "value_map_region.png")))
     args = ap.parse_args()
     samples = sample(args.n, args.seed)
     print("Gini bin     axis-aligned: n   interaction range       rotated: n   interaction range")

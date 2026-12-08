@@ -58,6 +58,19 @@ class ValueMap:
             return Bump(b.center_color, b.center_shape, b.width, b.width_color, 90.0 - b.angle, b.height)
         return ValueMap(tuple(flip(b) for b in self.bumps), self.noise, self.equaliser)
 
+    def is_self_mirror(self, tol=1e-6):
+        """True when `transposed` leaves the map as it is: every bump axis-aligned, round or lying on the diagonal (the same centre coordinate and spread along shape and colour): a round Gaussian in the corner (1, 1)."""
+        return all(b.angle == 0.0 and abs(b.center_shape - b.center_color) < tol and abs(b.width - (b.width_color or b.width)) < tol for b in self.bumps)
+
+    def reflected_colour(self):
+        """The map reflected in colour (colour -> 1 - colour; a turned bump is turned the other way): Gini, interaction and nonlinearity are unchanged."""
+        return ValueMap(tuple(Bump(b.center_shape, 1.0 - b.center_color, b.width, b.width_color, -b.angle, b.height) for b in self.bumps), self.noise, self.equaliser)
+
+    def mirror(self):
+        """The map of a mirror session (`<code>_M<n>`): the transposed map (shape and colour swapped), or, for a map that equals its own transpose (a round corner Gaussian: the copy would be the same session), the map reflected
+        in colour (the corner (1, 1) becomes (1, 0)), so that the copy is another map of the same complexity (PI, 2026-12-09)."""
+        return self.reflected_colour() if self.is_self_mirror() else self.transposed()
+
     def gain(self):
         if self.equaliser["type"] != "gain":
             raise NotImplementedError(f"equaliser {self.equaliser['type']!r} is not built")

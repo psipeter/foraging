@@ -6,7 +6,7 @@ using UnityEngine;
 // Foraging > Capture Scene view: saves what the Scene view camera is looking at (the session preview or anything else in the open scene) as a PNG, so a view
 // chosen in the Editor can be kept without building or playing. Pose, field of view, the scene's lights, the fog and the pipeline in force are the Scene view's own;
 // the picture is 16:9 at the Scene view camera's vertical field of view (a Scene view window with another shape shows less or more at the sides). It is rendered in edit
-// mode, so the sun is the scene's directional light as it stands, not the game's moving sun. Files go to <project>/Captures/ (git-ignored).
+// mode, so the sun is the scene's directional light as it stands, not the game's moving sun. Files go to <project>/figures/_scratch/captures/ (git-ignored; scripts/figure_paths.py).
 // "... as menu backdrop" also writes the picture over Resources/Backdrops/menu.jpg.
 public static class SceneViewCapture
 {
@@ -52,7 +52,7 @@ public static class SceneViewCapture
         }
 
         string root = Path.GetDirectoryName(Application.dataPath);
-        string folder = Path.Combine(root, "Captures");
+        string folder = Path.Combine(root, "figures", "_scratch", "captures");
         Directory.CreateDirectory(folder);
         string path = Path.Combine(folder, $"scene_{DateTime.Now:yyyyMMdd_HHmmss}.png");
         File.WriteAllBytes(path, texture.EncodeToPNG());

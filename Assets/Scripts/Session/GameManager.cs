@@ -69,7 +69,7 @@ public class GameManager : MonoBehaviour
                 experiment = defaultExperiment;
             }
 
-            List<SessionConfig> chosen = experiment != null ? experiment.SessionsFor(StudyGroup.Current()) : null;
+            List<SessionConfig> chosen = experiment != null ? experiment.PlayOrderFor(StudyGroup.Current(), ParticipantSession.OrderSeedId()) : null;
             AllSessionConfigs = chosen != null
                 ? RunModes.Apply(chosen)
                 : new List<SessionConfig>();

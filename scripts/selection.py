@@ -356,26 +356,38 @@ def arrange_slots(count, set_size, rng):
 
 GRID_N = 5
 NEW_FIELDS = ("selection_design", "selection_times", "selection_max_wait", "selection_picks", "selection_grid_spacing", "selection_grid_distance", "selection_stage_tilt", "selection_grid_preset",
-              "selection_top_k_points", "selection_paid")      # fields an asset may not hold yet (world.py's loader would refuse them as overrides)
+              "selection_top_k_points", "selection_paid", "selection_grid_plan", "selection_grid_nodes")      # fields an asset may not hold yet (world.py's loader would refuse them as overrides)
 TOPK_PRESETS = ("even", "balanced", "diverse")
 
 
-def grid_slot_position(a, b, spacing, distance, flip_shape=False, flip_color=False):
+def grid_slot_position(a, b, spacing, distance, flip_shape=False, flip_color=False, n=GRID_N, m=None):
     """The stage position (x to the right, z ahead, the player at the origin) of grid slot (a, b): the shape index a runs left to right, the colour index b near to far, the grid's middle `distance` ahead.
-    `flip_shape` / `flip_color` reverse that axis (shape right to left, colour far to near): the grid's orientation, planned by `grid_schedule.orientations` (a flip of one or both axes every selection)."""
-    a = GRID_N - 1 - a if flip_shape else a
-    b = GRID_N - 1 - b if flip_color else b
-    return np.array([(a - (GRID_N - 1) / 2.0) * spacing, distance + (b - (GRID_N - 1) / 2.0) * spacing])
+    `flip_shape` / `flip_color` reverse that axis (shape right to left, colour far to near): the grid's orientation, planned by `grid_schedule.orientations` (a flip of one or both axes every selection).
+    `n`, `m`: the nodes along shape and along colour (`m` defaults to `n`; the zoom and constant plans are 5 x 5, a fine lattice `fine_lattice` n x m)."""
+    m = n if m is None else m
+    a = n - 1 - a if flip_shape else a
+    b = m - 1 - b if flip_color else b
+    return np.array([(a - (n - 1) / 2.0) * spacing, distance + (b - (m - 1) / 2.0) * spacing])
 
 
 def dense_sets(params, count=None):
     """The `count` (default one per selectionTimes entry, else 5) grids of the session's plan (`grid_schedule.plan_session`, since 2026-12-02: both axes shrinking evenly, a constant colour:shape ratio, the peak
     walking one row and/or column, an axis flipped every selection), each as 25 bushes in the slot order a * 5 + b: their (shape, colour) cells clipped to the unit square. Returns the per-set plan dicts
-    (cells, index, s, ratio, inside, flip_shape, flip_color, ...). `selectionGridPreset` is no longer read."""
+    (cells, index, s, ratio, inside, flip_shape, flip_color, ...). `selectionGridPreset` is no longer read. `selectionGridPlan` (2026-12-08; "zoom" or empty: the plan above): "constant" one spacing per session
+    (`grid_schedule.plan_session(mode="constant")`), "fine" one `selectionGridNodes` x `selectionGridNodes` (default 9) lattice over the whole feature square (`fine_lattice.plan_fine`), the orientation flipping every selection."""
     import grid_schedule
     times = list(getattr(params, "selection_times", None) or [])
     count = int(count or getattr(params, "selection_pool_sets", None) or len(times) or 5)
+    plan = str(getattr(params, "selection_grid_plan", "") or "zoom")
+    if plan == "fine":
+        import fine_lattice
+        nodes = int(getattr(params, "selection_grid_nodes", 0) or fine_lattice.DEFAULT_NODES)
+        return fine_lattice.plan_fine(params.session_name, count, nodes, nodes)
     plan_count = count if times else max(count, GRID_N)              # a scheduled session plans exactly its selections (the zoom runs over all of them); the tutorial's (no schedule) are the first grids of a five-selection plan
+    if plan == "constant":
+        return grid_schedule.plan_session(params.session_name, plan_count, mode="constant")[:count]
+    if plan != "zoom":
+        raise ValueError(f"unknown selectionGridPlan {plan!r}: 'zoom', 'constant' or 'fine'")
     return grid_schedule.plan_session(params.session_name, plan_count)[:count]
 
 
@@ -410,13 +422,15 @@ def paid_set_index(seed, count):
 # --------------------------------------------------------------------------------------------------
 
 def dense_pool(params, seed, rng_fruit):
-    """The pool file of the dense design: set s is the grid planned for selection s (25 bushes, ids s * 25 + slot), the positions the same lattice in every set but for its orientation (the plan's `flip_shape` / `flip_color`). Returns (sidecar, params)."""
+    """The pool file of the dense design: set s is the grid planned for selection s (25 bushes in the zoom and constant plans, n x m in the fine one; ids s * size + slot), the positions the same lattice in every set but for its orientation
+    (the plan's `flip_shape` / `flip_color`). `gridShape` and `gridColour` are the nodes along each axis (`gridN` is the shape count where the lattice is square, as before), `pickCount` the bushes picked. Returns (sidecar, params)."""
     grids = dense_sets(params)
     count = len(grids)
     spacing, distance = float(getattr(params, "selection_grid_spacing", 7.0)), float(getattr(params, "selection_grid_distance", 18.0))
     picks = int(getattr(params, "selection_picks", GRID_N) or GRID_N)
     moisture = float(params.moisture_when_fixed)
-    size = GRID_N * GRID_N
+    nodes_shape, nodes_colour = (int(x) for x in grids[0].get("nodes", (GRID_N, GRID_N)))
+    size = nodes_shape * nodes_colour
     n = count * size
     pos, shape, color, mois, radius, value = np.zeros((n, 2)), np.zeros(n), np.zeros(n), np.zeros(n), np.zeros(n), np.zeros(n)
     sets = []
@@ -426,21 +440,24 @@ def dense_pool(params, seed, rng_fruit):
         vals = np.asarray(REWARDS[stage_names(params)[2]](params.reward_function, cells[:, 0], cells[:, 1]), dtype=float)
         bushes = []
         for slot in range(size):
-            a, b = divmod(slot, GRID_N)
+            a, b = divmod(slot, nodes_colour)
             i = s * size + slot
             shape[i], color[i], mois[i], value[i] = cells[slot, 0], cells[slot, 1], moisture, vals[slot]
             radius[i] = float(canopy_radius(params, shape[i]))
-            pos[i] = grid_slot_position(a, b, spacing, distance, flip_shape, flip_color)
+            pos[i] = grid_slot_position(a, b, spacing, distance, flip_shape, flip_color, nodes_shape, nodes_colour)
             bushes.append({"id": i, "slot": slot, "bearing": 0.0, "shape": float(shape[i]), "color": float(color[i]), "moisture": float(mois[i]), "value": float(value[i])})
         by_value = sorted(bushes, key=lambda x: -x["value"])
         plan = {"peakIndex": list(map(int, g["index"])), "spacing": float(g["s"]), "ratio": float(g["ratio"]), "inside": int(g["inside"]), "flipShape": flip_shape, "flipColor": flip_color,
                 "best": top_k_values(vals, picks), "randomExpected": float(picks * vals.mean())}
+        if "nodes" in g:                                                           # a fine lattice: its steps, how far it was shifted or stretched to put a node on the peak, how much of the range it spans
+            plan.update({"colourStep": float(g["colour_step"]), "stretch": [float(x) for x in g["stretch"]], "cover": [float(x) for x in g["cover"]], "limit": [float(x) for x in g["limit"]], "warnings": list(g["warnings"])})
         sets.append({"index": s, "start": [0.0, 0.0], "yaw": 0.0, "bushes": bushes, "trueOrder": [b["id"] for b in by_value], "minGap": None, "valueSpan": float(by_value[0]["value"] - by_value[-1]["value"]), "grid": plan})
     fruit_count = int(params.fruit_count)
     noise = rng_fruit.standard_normal((n, fruit_count)) * float(params.reward_std)
     fruit_reward = np.maximum(0, np.rint(value[:, None] + noise)).astype(np.int32)
     sidecar = {
-        "format": "ranking-pool", "design": "dense", "layout": "grid", "gridN": GRID_N, "pickCount": picks, "preset": str(getattr(params, "selection_grid_preset", "") or "balanced"),
+        "format": "ranking-pool", "design": "dense", "layout": "grid", "gridN": nodes_shape if nodes_shape == nodes_colour else None, "gridShape": nodes_shape, "gridColour": nodes_colour,
+        "gridPlan": str(getattr(params, "selection_grid_plan", "") or "zoom"), "pickCount": picks, "preset": str(getattr(params, "selection_grid_preset", "") or "balanced"),
         "session": params.session_name, "seed": seed, "n": count, "setSize": size, "arcSpan": 0.0, "bushDistance": distance, "gridSpacing": spacing, "groundMoisture": moisture,
         "tieTolerance": TIE_TOLERANCE, "minGap": 0.0, "margins": None, "fruitCount": fruit_count, "treePos": pos.reshape(-1).tolist(), "shape": shape.tolist(), "color": color.tolist(),
         "moisture": mois.tolist(), "canopyRadius": radius.tolist(), "value": value.tolist(), "fruitRewards": fruit_reward.reshape(-1).astype(int).tolist(), "sets": sets,

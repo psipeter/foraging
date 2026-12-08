@@ -26,6 +26,7 @@ import fingerprint
 import specs
 from agents import REGISTRY
 from results import DEFAULT_PATH, Store
+import figure_paths
 
 
 class SelectionError(ValueError):
@@ -469,7 +470,7 @@ def main(argv=None):
             curves = cumulative_curve(store, sel, baseline=args.baseline)
             name = "advantage" if args.baseline else "reward"
             what = "advantage in cumulative reward" if args.baseline else "cumulative reward"
-            out = args.out or DEFAULT_PATH.parent / f"{'+'.join(args.tag or ['all'])}_{name}.png"
+            out = args.out or figure_paths.figure_path("agents", f"{'+'.join(args.tag or ['all'])}_{name}.png")
             print(plots.plot_cumulative_reward(curves, out))
             print(describe(sel, what))
         elif args.command == "table":

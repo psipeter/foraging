@@ -10,7 +10,7 @@ How the five grids of a session are chosen (a table and a solver, 2026-11-25):
   2. **Solver** (`solve`, a vectorised beam search over the table). Hard constraints: the grid fits; the count inside never falls and rises by at most `MAX_STEP` points between selections and by at least
      `MIN_RISE` over the session; the first and last counts lie in the session's ranges (`SPEC`, default 4 to 7 and 10 to 13 of 25, that is 16 to 28% and 40 to 52%); the geometric-mean spacing never grows, falls by at most 30% per selection and ends at 50 to 72% of its first value, and every step of the count is at least 1 (no plateau); and the peak's column and row differ from the selection before's (always where the other constraints allow; `repeat` "both" (hard), else "soft" (a cost of `repeat` per repeated column or row), tried in that order at each relaxation level of the other constraints, `RELAX`). Costs, by preset (`PRESETS`): the count's
      rise being uneven (second difference) or flat, the first grid being narrow, the spacing's total fall and the last count being above the least allowed, the peak at the same cell, column or row as at another selection (more when consecutive), a border coordinate of the peak's index, and an uneven fall of the spacing.
-  3. **Presets** `even`, `balanced`, `diverse` weight those costs differently; `plans` returns all three for a session and `options` writes them side by side (`docs/pilots/pilot_selection_options.txt`).
+  3. **Presets** `even`, `balanced`, `diverse` weight those costs differently; `plans` returns all three for a session and `options` writes them side by side (`figures/pilots/pilot_selection_options.txt`).
      The figure uses `balanced` unless a preset is given.
   Where a map pins the peak (a corner, or an edge position such as Complexity 2's shape 0.12) only what is left can vary. No history, no displacement. A session has 5 selections (human pilots: 4.7 on average, 1 to 8).
 
@@ -29,8 +29,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 import adaptive_grid_sim as ag
+import figure_paths
 
-DOCS = Path(__file__).resolve().parent.parent / "docs" / "pilots"
+DOCS = figure_paths.figure_dir("pilots")                  # (moved from docs/pilots on 2026-12-08: all figures are under figures/)
 N = 5
 TOP = 5
 MARGIN = ag.MARGIN

@@ -60,6 +60,7 @@ public class SelectionStage : MonoBehaviour
     private int[][] _tileNeighbours;
     private float[] _tileMoisture;                  // each tile's moisture (SetGround)
     private float _blendScale, _maxElevation;
+    private float _tileRadius;                       // the middle hexagon's circumradius: SessionConfig.selectionTileRadius, or what FitToBushes made it
     private Material _ringMaterial;
     private readonly Dictionary<Tree, GameObject> _rings = new Dictionary<Tree, GameObject>();
 
@@ -76,6 +77,7 @@ public class SelectionStage : MonoBehaviour
         _config = config;
         _main = main;
         _canvas = canvas;
+        _tileRadius = config.SelectionTileRadius;
 
         _ground = new GameObject("StageGround");
         _ground.transform.SetParent(transform, false);
@@ -156,7 +158,7 @@ public class SelectionStage : MonoBehaviour
     // The tile lattice (basis 60 degrees apart, as TileGrid): the middle tile, then each ring of neighbours out to `TileRings`; the neighbours of a tile are those a pitch away.
     private void BuildTiles()
     {
-        float pitch = Mathf.Sqrt(3f) * _config.SelectionTileRadius;
+        float pitch = Mathf.Sqrt(3f) * _tileRadius;
         var a = new Vector2(pitch, 0f);
         var b = new Vector2(pitch * 0.5f, pitch * Mathf.Sqrt(3f) * 0.5f);
         var entries = new System.Collections.Generic.List<(int ring, Vector2 centre)> { (0, Vector2.zero) };
@@ -202,6 +204,97 @@ public class SelectionStage : MonoBehaviour
     public void SetLight(float pitch, float heading)
     {
         _light.transform.rotation = Quaternion.Euler(pitch, heading, 0f);
+    }
+
+    // Sizes the stage to a set's bushes (SessionConfig.selectionFitStage; call it before SetGround, which draws the ground on the tiles): the middle hexagon's radius is the one whose apothem holds every
+    // renderer's footprint and half a ramp (the ground blends across each edge: a bush on the ramp would stand on a slope), then the camera is moved back along its view line, from the config's pitch,
+    // until every corner of every renderer's bounds is inside selectionViewRect. A fine lattice (81 bushes) is wider than the 5x5 grid the fixed radius and distance were set for.
+    public void FitToBushes(IReadOnlyList<Tree> trees)
+    {
+        var corners = new List<Vector3>();
+        var footprint = new List<Vector2>();
+        Bounds all = default;
+        bool any = false;
+        foreach (Tree tree in trees)
+        {
+            if (tree == null)
+            {
+                continue;
+            }
+
+            foreach (Renderer r in tree.GetComponentsInChildren<Renderer>())
+            {
+                Bounds b = r.bounds;
+                if (!any)
+                {
+                    all = b;
+                    any = true;
+                }
+                else
+                {
+                    all.Encapsulate(b);
+                }
+
+                for (int c = 0; c < 8; c++)
+                {
+                    Vector3 corner = b.center + Vector3.Scale(b.extents, new Vector3((c & 1) == 0 ? -1f : 1f, (c & 2) == 0 ? -1f : 1f, (c & 4) == 0 ? -1f : 1f));
+                    corners.Add(corner);
+                    if ((c & 2) == 0)
+                    {
+                        footprint.Add(new Vector2(corner.x - Origin.x, corner.z - Origin.z));
+                    }
+                }
+            }
+        }
+
+        if (!any)
+        {
+            return;
+        }
+
+        float far = 0f;
+        foreach (Vector2 p in footprint)
+        {
+            for (int k = 0; k < 3; k++)
+            {
+                float angle = k * 60f * Mathf.Deg2Rad;
+                far = Mathf.Max(far, Mathf.Abs(p.x * Mathf.Cos(angle) + p.y * Mathf.Sin(angle)));          // the three directions the hexagon's flat sides face (BuildTiles: the tile lattice's basis)
+            }
+        }
+
+        _tileRadius = Mathf.Max(_config.SelectionTileRadius, (far + _config.TileRampWidth / 2f) / (Mathf.Sqrt(3f) / 2f) + _config.SelectionHexMargin);
+        BuildTiles();
+
+        Vector4 view = _config.SelectionViewRect;
+        Quaternion rotation = Quaternion.Euler(_config.SelectionCameraPitch, 0f, 0f);
+        float lo = 5f, hi = 800f;
+        for (int step = 0; step < 40; step++)
+        {
+            float distance = (lo + hi) / 2f;
+            _camera.transform.SetPositionAndRotation(all.center - rotation * Vector3.forward * distance, rotation);
+            bool fits = true;
+            foreach (Vector3 corner in corners)
+            {
+                Vector3 p = _camera.WorldToViewportPoint(corner);
+                if (p.z <= 0f || p.x < view.x || p.x > view.z || p.y < view.y || p.y > view.w)
+                {
+                    fits = false;
+                    break;
+                }
+            }
+
+            if (fits)
+            {
+                hi = distance;
+            }
+            else
+            {
+                lo = distance;
+            }
+        }
+
+        _camera.transform.SetPositionAndRotation(all.center - rotation * Vector3.forward * hi, rotation);
+        _camera.farClipPlane = Mathf.Max(_camera.farClipPlane, hi * 6f);
     }
 
     // The ground of one selection: the middle tile's level `index` (0 to tileMoistureLevels - 1, evenly spaced moistures 0 to 1) and the other tiles' drawn from `seed`, each avoiding the levels its
@@ -267,7 +360,7 @@ public class SelectionStage : MonoBehaviour
         }
 
         _tileMoisture = moistureOf;
-        float pitch = Mathf.Sqrt(3f) * _config.SelectionTileRadius, tau = Mathf.Max(_config.TileRampWidth, 0.001f) / 6f;
+        float pitch = Mathf.Sqrt(3f) * _tileRadius, tau = Mathf.Max(_config.TileRampWidth, 0.001f) / 6f;
         _blendScale = 2f * pitch * tau;
         _maxElevation = _config.TerrainMaxElevation;
         var vertices = new Vector3[_groundXZ.Length];

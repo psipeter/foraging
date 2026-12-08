@@ -22,8 +22,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 import adaptive_grid_sim as ag
+import figure_paths
 
-DOCS = Path(__file__).resolve().parent.parent / "docs" / "pilots"
+DOCS = figure_paths.figure_dir("pilots")                  # (moved from docs/pilots on 2026-12-08: all figures are under figures/)
 
 
 def draw_participant(rng):

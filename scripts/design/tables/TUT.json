@@ -2,30 +2,30 @@
  "code": "TUT",
  "session": "FOR_S1",
  "duration": 120,
- "note": "The tutorial's two sessions (PI, 2026-12-04). Cell 1 (S1): FOR's additive rung, a Gaussian in the corner where shape pays more when LOWER and colour when higher, stretched 2:1 along shape so that colour dominates (its mirror, shape dominant, is the other counterbalance group's: scripts/counterbalance.py), Gini 0.5, 5 s between patches. Cell 2 (S2, 3 minutes): the same shape in the opposite corner (shape higher, colour lower) with the opposite feature stretched (2:1 along colour, so shape dominates), Gini 0.5. (The best bush of each session is worth 6, gain 1: 2026-12-04.)",
+ "note": "The tutorial's two sessions (PI, 2026-12-04; maps changed 2026-12-08). Cell 1 (S1): a Gaussian like PCX S2's (class 'stretched': axis-aligned, centred exactly at 'at', stretched 2:1 along shape so that colour dominates; its mirror, shape dominant, is the other counterbalance group's: scripts/counterbalance.py), the centre in the middle of the map (0.35, 0.65) so that neither feature's maximum is the best (the corner Gaussians taught 'more (or less) of a feature is better'), Gini 0.5, 4 s between patches. Cell 2 (S2, 3 minutes): the same kind of map with the other feature stretched (2:1 along colour, so shape dominates) and its centre on the other side of the middle (0.65, 0.35), Gini 0.5. (The best bush of each session is worth 6, gain 1: 2026-12-04.)",
  "cells": [
   {
    "id": 1,
-   "class": "additive",
+   "class": "stretched",
    "gini": 0.5,
-   "travel_time": 5.0,
-   "corner": [
-    0,
-    1
-   ],
+   "travel_time": 4.0,
    "aspect": 2.0,
+   "at": [
+    0.35,
+    0.65
+   ],
    "world_seed": 9102
   },
   {
    "id": 2,
-   "class": "additive",
+   "class": "stretched",
    "gini": 0.5,
-   "travel_time": 5.0,
-   "corner": [
-    1,
-    0
-   ],
+   "travel_time": 4.0,
    "aspect": 0.5,
+   "at": [
+    0.65,
+    0.35
+   ],
    "world_seed": 9182,
    "duration": 180
   }

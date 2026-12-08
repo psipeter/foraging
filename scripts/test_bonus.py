@@ -71,9 +71,13 @@ def test_sheet_lists_cash_outs_and_tentatively_the_stopped_and_waits_for_those_s
     assert status["a" * 24] == "cashed out" and status["b" * 24] == "stopped" and status["c" * 24] == "playing" and status["d" * 24] == "playing, not yet approved"
     assert dict(owed) == {"a" * 24: "0.10", "b" * 24: "0.10"}
     assert approve == ["a" * 24, "b" * 24, "c" * 24]
+    bonus.main(["--root", str(root), "mark-paid", "a" * 24])                           # paid in an earlier batch: in the table, in neither list
+    table, approve, owed = bonus.sheet(root, RATE, first="PCX", as_of="2026-12-01T15:00:00+00:00", idle_minutes=60)
+    assert dict(zip(table["prolific_id"], table["bonus_paid"]))["a" * 24] == "yes"
+    assert approve == ["b" * 24, "c" * 24] and dict(owed) == {"b" * 24: "0.10"}
 
 
 def test_the_shipped_design_pays_a_fixed_amount_for_the_tutorial_and_the_studies_by_their_points():
     got = bonus.rates(["TUT", "PCX", "PSC"])
-    assert bonus.FIRST_STUDY == "TUT" and got["TUT"][0] == pytest.approx(1.50) and got["TUT"][1] == 0.0            # the tutorial: the fixed payment Prolific approves, no bonus
-    assert got["PCX"] == (0.0, pytest.approx(0.05), 100.0) and got["PSC"] == (0.0, pytest.approx(0.05), 100.0)      # the studies: $0.05 per 100 points, nothing fixed
+    assert bonus.FIRST_STUDY == "TUT" and got["TUT"][0] == pytest.approx(2.00) and got["TUT"][1] == 0.0            # the tutorial: the fixed payment Prolific approves, no bonus
+    assert got["PCX"] == (0.0, pytest.approx(0.03), 100.0) and got["PSC"] == (0.0, pytest.approx(0.03), 100.0)      # the studies: $0.03 per 100 points, nothing fixed

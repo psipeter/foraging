@@ -21,9 +21,10 @@ MonoBehaviour:
   sessionsB:
   - {fileID: 11400000, guid: 33e50ca446530b3bf9f41b36b6c8312e, type: 2}
   - {fileID: 11400000, guid: 73bc7de777c95c994a96f1dd68ee0cdb, type: 2}
+  shuffleSessions: 0
   countsTowardTotal: 0
   estimatedMinutes: 0
   typicalPoints: 0
-  paymentFinish: 1.5
+  paymentFinish: 2
   paymentBonus: 0
   paymentBonusPoints: 100

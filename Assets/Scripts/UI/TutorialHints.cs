@@ -489,6 +489,7 @@ public class TutorialHints : MonoBehaviour
         float rate = 1f / Mathf.Max(0.01f, _config.FruitHarvestDuration);
         hint.text = hint.text.Replace("{points}", _placeholder).Replace("{rate}", rate.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))
             .Replace("{test_points}", _config.SelectionTopKPoints.ToString("0"))
+            .Replace("{picks}", _config.SelectionPicks.ToString())
             .Replace("{seconds}", Mathf.RoundToInt(_config.SessionDuration).ToString());
         _queue.Enqueue(hint);
     }

@@ -4,11 +4,13 @@
     ./venv/bin/python scripts/learning_measures.py agents PCX PSC PSP [--worlds 10] [--reps 5] [--out results/learning/agents.csv]
     ./venv/bin/python scripts/learning_measures.py report results/learning/humans.csv results/learning/agents.csv [--measure patch_pct ...]
 
-The table has one row per (unit, measure): columns `source` (human or agent), `who` (a participant, or the agent's name), `run` (the run id, or the world seed of an agent), `code`, `name` (PCX_S1), `session_index`,
+The table has one row per (unit, measure): columns `source` (human or agent), `who` (a participant, or the agent's name), `run` (the run id, or the world seed of an agent), `code`, `name` (PCX_S1), `session_index` (the play position), `slot` (the complexity: 0 for S1 and M1, 1 for S2 and M2),
 `world_seed`, `same_world` (1 when the world is the design's current file: for an agent, the session's own world rather than another seed; for a participant, the world file's hash equals the current one, 0 for a session played before its map was replaced), `unit` (harvest, encounter, set), `unit_index`, `t` and `frac` (session seconds, and as a share of the session), `visit` and `first_in_visit`
 (harvests), `note` (the best single-feature rule of a set), `measure` and `value`. Values in the table are in points per fruit (the world's own `value`, before noise) unless a name says `_rel` (divided by the world's mean bush value).
 
 Foraging measures (unit `harvest`: one row per bush harvested, in time order; a bush counts at its first fruit)
+    value                  the bush's true mean reward per fruit, in points (not divided by anything; added 2026-12-08 for the value-versus-time figure).
+    patch_top              the best true value among all the bushes of the tile the bush is in, in points per fruit (the patch's top bush, whether or not it was taken; added 2026-12-08).
     patch_pct              the bush's rank among the bushes of its tile not yet harvested (itself included): 1 = the best one left, 0 = the worst, ties half; empty when it was the last one.
     patch_regret_rel       the best value left in the tile minus the bush's, over the world's mean (0 = it took the best).
     best_in_patch          1 when no bush left in the tile is worth more.
@@ -19,14 +21,14 @@ Foraging measures (unit `harvest`: one row per bush harvested, in time order; a 
 Encounters (unit `encounter`: one row per bush that came within harvest range of the straight walk between consecutive harvests, at its first time)
     enc_value_rel, enc_took_first (it was the bush harvested then), enc_took_ever (harvested at some point in the session).
     `auc` of took_first on value (and `auc_ever`) is the selectivity: 0.5 = value does not decide, 1 = always takes the better bush; computed in `report`.
-Selection sets (unit `set`: one row per set; `t` is when the break started: the logged time for a participant, 30 s times the set number plus one for an agent)
+Selection sets (unit `set`: one row per set; `t` is when the break started: the logged time for a participant, the session's scheduled time for an agent)
     pick_gain              mean value of the picked bushes minus the mean of the grid, in points per fruit; pick_gain_z over the grid's standard deviation; pick_frac over the best picks' gain (0 random, 1 the best five).
-    hits                   picks among the true top five by value (a tie at the boundary counts as a hit); n_picked how many were picked.
+    hits                   picks among the true top k by value (k = the selection's picks) (a tie at the boundary counts as a hit); n_picked how many were picked.
     rank_rho               Spearman correlation of the picks' rank (1 = best) with their value, among the picks.
     pick_w_shape, pick_w_color     correlation of "picked" with the bush's shape and colour in the set (the direction people chose); value_w_*: the same for the true value; feature_align: their cosine.
     rule_best_overlap      the best overlap (0 to n_picked) of the picks with the top bushes of a one-feature rule (shape up, shape down, colour up, colour down), the rule in `note`.
-    pick_centre_dist       distance between the picks' centre and the true top five's centre in (shape, colour).
-Agents: `nearest` (takes the nearest bush, no value) and `mvt` give foraging rows; `learner` gives both: its critic ranks the set at each break time (selection picks the five highest predictions, random among ties); `nearest`
+    pick_centre_dist       distance between the picks' centre and the true top k's centre in (shape, colour).
+Agents: `nearest` (takes the nearest bush, no value) and `mvt` give foraging rows; `learner` gives both: its critic ranks the set at each break time (selection picks the k highest predictions, random among ties); `nearest`
 picks at random. Selection pools exist only for a session's own world.
 """
 
@@ -44,7 +46,15 @@ OUT = ROOT / "results" / "learning"
 RULES = ("shape_up", "shape_down", "color_up", "color_down")
 TOL = 1e-9
 GP_LENGTH = 0.25     # the Gaussian-process agents' kernel width in attribute units (the grid's levels are 0.19 apart)
-BREAK_EVERY = 30.0   # the design's first break and the spacing of the next ones (foraging seconds), as validate_run checks
+BREAK_EVERY = 30.0   # an agent's break times when its session names none (foraging seconds); the sessions' own are `SessionConfig.selectionTimes` (PCX: 30, 90, 150, 210, 270)
+def slot_of(name):
+    """The complexity slot of a session name, 0-based: the number it ends with, minus one (`PCX_S2` and `PCX_M2` are both 1). The figures and statistics put a session in its slot, not at its play position (`session_index`): the play order is shuffled per participant."""
+    import re
+    m = re.search(r"(\d+)$", name)
+    return int(m.group(1)) - 1 if m else 0
+
+
+K_PICKS = 10         # the bushes a selection asks for when a log does not say (`selectionPicks`: 10 of the 81 of a 9x9 lattice since 2026-12-08; 5 of 25 before)
 
 
 @dataclass
@@ -131,7 +141,7 @@ def foraging_rows(lay, bushes, times):
         v = lay.value[left]
         nearest = left[np.argmin(np.linalg.norm(lay.pos[left] - prev, axis=1))]
         passed = np.flatnonzero(~harvested & ~seen & (np.arange(n) != j) & (_segment_distance(lay.pos, prev, lay.pos[j]) <= lay.reach))
-        meas = {"patch_left": float(len(left)), "patch_regret_rel": (v.max() - lay.value[j]) / mean, "best_in_patch": float(lay.value[j] >= v.max() - TOL),
+        meas = {"value": float(lay.value[j]), "patch_top": float(lay.value[members[tile]].max()), "patch_left": float(len(left)), "patch_regret_rel": (v.max() - lay.value[j]) / mean, "best_in_patch": float(lay.value[j] >= v.max() - TOL),
                 "gain_vs_nearest_rel": (lay.value[j] - lay.value[nearest]) / mean, "gain_vs_patch_mean_rel": (lay.value[j] - v.mean()) / mean, "enc_n_new": float(len(passed))}
         for name, x in (("patch_pct", _midrank(v, lay.value[j])), ("enc_beat", _beats(lay.value[passed], lay.value[j]))):
             if x is not None:
@@ -155,7 +165,7 @@ def foraging_rows(lay, bushes, times):
 # Selection sets
 # --------------------------------------------------------------------------------------------------
 
-def set_rows(value, shape, color, picked, k=5):
+def set_rows(value, shape, color, picked, k=K_PICKS):
     """Measures of one selection set. `picked`: indices into the set's bushes, in rank order (best first). Returns {measure: value} and the best single-feature rule."""
     value, shape, color = (np.asarray(a, float) for a in (value, shape, color))
     picked = list(picked)
@@ -235,7 +245,7 @@ def human_rows(exclude=("petertest",), only=None, log=print):
         seed = int(header["seed"])
         current = ROOT / "Assets" / "StreamingAssets" / "Experiments" / s.experiment / row["world_file"]
         same = float(current.exists() and replay._sha256(current) == row["world_sha256"])      # the world the design has now (a session played before a map was replaced is 0)
-        base = {"source": "human", "who": who, "run": s.run_id, "code": s.experiment, "name": s.name, "session_index": int(s.session_index), "world_seed": seed, "same_world": same, "duration": lay.duration}
+        base = {"source": "human", "who": who, "run": s.run_id, "code": s.experiment, "name": s.name, "session_index": int(s.session_index), "slot": slot_of(s.name), "world_seed": seed, "same_world": same, "duration": lay.duration}
         f = fruits[(fruits["run_id"] == s.run_id) & (fruits["session_index"] == s.session_index) & (fruits["tree_id"] < len(lay.pos))].sort_values("t").drop_duplicates("tree_id")
         harvest, enc = foraging_rows(lay, f["tree_id"].to_numpy(), f["t"].to_numpy())
         rows += [{**base, **r} for r in harvest + enc]
@@ -245,7 +255,7 @@ def human_rows(exclude=("petertest",), only=None, log=print):
             g = g.sort_values("slot")
             ranked = g[g["rank"].notna()].sort_values("rank")
             idx = [int(np.flatnonzero(g["bush_id"].to_numpy() == b)[0]) for b in ranked["bush_id"]]
-            m, note = set_rows(g["value"], g["shape"], g["color"], idx)
+            m, note = set_rows(g["value"], g["shape"], g["color"], idx, k=int((cfg.get("selectionPicks") if isinstance(cfg, dict) else None) or K_PICKS))
             t = float(breaks[int(set_index)]) if int(set_index) < len(breaks) else float("nan")
             rows += [{**base, "unit": "set", "unit_index": int(set_index), "t": t, "note": note, "measure": name, "value": x} for name, x in m.items()]
     return finish(rows)
@@ -300,14 +310,14 @@ def _predict(agent, attrs):
     return None if critic is None or getattr(critic, "omniscient", False) else np.asarray(critic.value(attrs)[0], float)
 
 
-def _pick_from(pred, rng, size, k=5):
+def _pick_from(pred, rng, size, k=K_PICKS):
     """The k highest predictions in rank order, random among ties (all random when there is no prediction)."""
     noise = rng.random(size)
     key = noise if pred is None else pred + 1e-9 * noise
     return [int(i) for i in np.argsort(-key, kind="stable")[:k]]
 
 
-def run_agent(name, w, rng_seed, pool=None):
+def run_agent(name, w, rng_seed, pool=None, times=None, k=K_PICKS):
     """One episode of an agent: (harvested bushes, their times, {set index: picked indices}). `pool`: the selection pool's sets; the learner's critic is asked at each break time."""
     import patch_foraging
     import sim
@@ -319,12 +329,12 @@ def run_agent(name, w, rng_seed, pool=None):
     else:
         agent = (local_agents().get(name) or REGISTRY[name])()
         if pool:
-            every = BREAK_EVERY
+            times = list(times) if times else [BREAK_EVERY * (i + 1) for i in range(len(pool))]
             attrs = [np.column_stack([[b["shape"] for b in s["bushes"]], [b["color"] for b in s["bushes"]], [b["moisture"] for b in s["bushes"]]]) for s in pool]
             original = agent.act
 
             def act(body):
-                while len(snaps) < len(pool) and w.session_duration - body.time_left >= every * (len(snaps) + 1):
+                while len(snaps) < len(pool) and w.session_duration - body.time_left >= times[len(snaps)]:
                     snaps.append(_predict(agent, attrs[len(snaps)]))
                 return original(body)
 
@@ -338,7 +348,7 @@ def run_agent(name, w, rng_seed, pool=None):
             seen.add(j)
             bushes.append(j)
             times.append(t)
-    picks = {i: _pick_from(p, rng, len(pool[i]["bushes"])) for i, p in enumerate(snaps)} if pool else {}
+    picks = {i: _pick_from(p, rng, len(pool[i]["bushes"]), k) for i, p in enumerate(snaps)} if pool else {}
     return bushes, times, picks
 
 
@@ -352,6 +362,8 @@ def agent_rows(codes, n_worlds=10, reps=5, agents=("nearest", "learner", "mvt"),
             vm = value_maps.ValueMap.from_dict(cell["map"])
             params = world.load_session(session, session_duration=float(duration), **cell["settings"], **vm.compile())
             own = int(cell["world_seed"])
+            schedule = [float(t) for t in (getattr(params, "selection_times", None) or [])]          # the session's own break times
+            k = int(getattr(params, "selection_picks", None) or K_PICKS)
             pool_file = ROOT / "Assets" / "StreamingAssets" / "Experiments" / code / f"{name}_seed{own}.ranking.json"
             pool = json.loads(pool_file.read_text())["sets"] if pool_file.exists() else None
             for seed in [own] + [ab.EXTRA_SEEDS + i for i in range(n_worlds - 1)]:
@@ -359,14 +371,14 @@ def agent_rows(codes, n_worlds=10, reps=5, agents=("nearest", "learner", "mvt"),
                 lay = layout_of_world(w)
                 for a in agents:
                     for rep in range(reps if (seed == own and pool and a != "mvt") else 1):
-                        bushes, times, picks = run_agent(a, w, [seed, rep], pool if seed == own else None)
-                        base = {"source": "agent", "who": a, "run": f"seed{seed}.{rep}", "code": code, "name": name, "session_index": int(name.rsplit("_S", 1)[1]) - 1, "world_seed": seed, "same_world": float(seed == own), "duration": lay.duration}
+                        bushes, times, picks = run_agent(a, w, [seed, rep], pool if seed == own else None, schedule, k)
+                        base = {"source": "agent", "who": a, "run": f"seed{seed}.{rep}", "code": code, "name": name, "session_index": int(name.rsplit("_S", 1)[1]) - 1, "slot": slot_of(name), "world_seed": seed, "same_world": float(seed == own), "duration": lay.duration}
                         harvest, enc = foraging_rows(lay, bushes, times)
                         rows += [{**base, **r} for r in harvest + enc]
                         for i, idx in picks.items():
                             s = pool[i]["bushes"]
-                            m, note = set_rows([b["value"] for b in s], [b["shape"] for b in s], [b["color"] for b in s], idx)
-                            rows += [{**base, "unit": "set", "unit_index": i, "t": BREAK_EVERY * (i + 1), "note": note, "measure": mm, "value": x} for mm, x in m.items()]
+                            m, note = set_rows([b["value"] for b in s], [b["shape"] for b in s], [b["color"] for b in s], idx, k=k)
+                            rows += [{**base, "unit": "set", "unit_index": i, "t": (schedule[i] if i < len(schedule) else BREAK_EVERY * (i + 1)), "note": note, "measure": mm, "value": x} for mm, x in m.items()]
                 log(f"{name} seed {seed}: {len(rows)} rows")
     return finish(rows)
 

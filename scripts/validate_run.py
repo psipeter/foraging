@@ -440,10 +440,43 @@ def _group_lists(code):
         return {}
 
 
-def check_study_group(ctx):
-    """The session is the one the participant's counterbalance group plays at this position (the `study_group` event, `counterbalance.py`); a log from before the groups has no such event."""
-    events = _of(ctx, "study_group")
+def _shuffles(code):
+    """Whether the experiment plays its sessions in an order drawn for each participant (its design module's SHUFFLE_SESSIONS: PCX)."""
+    try:
+        import importlib
+        return bool(getattr(importlib.import_module(f"design.{code}"), "SHUFFLE_SESSIONS", False))
+    except ImportError:
+        return False
+
+
+def check_session_order(ctx, code):
+    """A shuffled experiment (`session_order.py`, `SessionOrder.cs`): the log's `session_order` event lists every session of the experiment once, no two sessions of one complexity next to each other, and this session is at its position.
+    The participant's own order is not recomputed (the seed is the participant id, which a run's files do not hold)."""
+    import session_order
+    events = _of(ctx, "session_order")
     name = ctx.row.get("name", "")
+    if not events:
+        return Result("session order", FAIL, "the experiment shuffles its sessions but the log has no session_order event")
+    order = list(_payload(events[0]).get("order") or [])
+    lists = _group_lists(code)
+    listed = sorted(next(iter(lists.values()))) if lists else None
+    index = ctx.row.get("session_index")
+    if listed is not None and sorted(order) != listed:
+        return Result("session order", FAIL, f"the order {order} is not a permutation of {listed}")
+    if any(session_order.key_of(a) == session_order.key_of(b) for a, b in zip(order, order[1:])):
+        return Result("session order", FAIL, f"two sessions of one complexity are next to each other in {order}")
+    if index is not None and (index >= len(order) or order[index] != name):
+        return Result("session order", FAIL, f"the order is {order}; this is {name} at position {index}")
+    return Result("session order", PASS, f"{name} at position {index} of {len(order)}")
+
+
+def check_study_group(ctx):
+    """The session is the one the participant's counterbalance group plays at this position (the `study_group` event, `counterbalance.py`); a log from before the groups has no such event. A shuffled experiment (PCX) is checked
+    against the logged `session_order` instead (`check_session_order`)."""
+    name = ctx.row.get("name", "")
+    if _shuffles(name.split("_")[0]):
+        return [check_session_order(ctx, name.split("_")[0])]
+    events = _of(ctx, "study_group")
     lists = _group_lists(name.split("_")[0])
     if not events:
         return [Result("study group", SKIP, "no study_group event (a log from before the counterbalance groups)")]

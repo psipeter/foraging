@@ -1,6 +1,6 @@
 """One reference example of each rung of the ladder (docs/SESSION_FACTORS_PLAN.md, 7.2): the maps, their separability descriptors and a figure.
 
-    ./venv/bin/python scripts/value_map_examples.py [--out docs/value_map_examples.png]
+    ./venv/bin/python scripts/value_map_examples.py [--out figures/value_maps/value_map_examples.png]
 
 The parameters are a proposal for a reference guide, not a design: the same centre for the two Gaussians, so that rotation and stretch are the only differences between them;
 the additive proxy in the corner where both features pay most. Descriptors are those of `value_maps.descriptors` (the grid of 101 x 101 over the unit plane).
@@ -10,6 +10,7 @@ import argparse
 from pathlib import Path
 
 import value_maps as vm
+import figure_paths
 
 EXAMPLES = {
     "additive": ("Additive\nwide corner", vm.wide_corner((1.0, 1.0), shape_share=0.6, base=0.7)),                  # 60 percent of the slope on shape, the spreads' geometric mean 0.7
@@ -51,7 +52,7 @@ def plot(path):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--out", default=str(Path(__file__).resolve().parent.parent / "docs" / "value_map_examples.png"))
+    ap.add_argument("--out", default=str(figure_paths.figure_path("value_maps", "value_map_examples.png")))
     args = ap.parse_args()
     for name, d in table().items():
         print(f"{name:15s} " + "  ".join(f"{label} {d[key]:.3f}" for key, label in SHOWN) + f"  shape share {d['shape_share']:.2f}  range {d['range']:.2f}  mean {d['mean']:.2f}")

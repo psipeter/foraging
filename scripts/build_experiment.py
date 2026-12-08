@@ -56,7 +56,7 @@ def build_spec(module, remove_stale=False):
     groups = module.groups() if hasattr(module, "groups") else {}
     return {"code": code, "title": module.TITLE, "requires": list(getattr(module, "REQUIRES", ())),
             "countsTowardTotal": bool(getattr(module, "COUNTS_TOWARD_TOTAL", True)), "removeStale": bool(remove_stale), "sessions": sessions,
-            "groupA": groups.get("A", []), "groupB": groups.get("B", [])}
+            "groupA": groups.get("A", []), "groupB": groups.get("B", []), "shuffleSessions": bool(getattr(module, "SHUFFLE_SESSIONS", False))}
 
 
 def run_editor_builder(spec, attempts=4):

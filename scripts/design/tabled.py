@@ -13,6 +13,7 @@ from design import Instance
 from design import FOR
 from design.common import BONUS_PER_100_POINTS, score_bar_fields
 
+SCHEDULES = {"PCX": (30.0, 90.0, 150.0, 210.0, 270.0)}          # an experiment's own selection times in session seconds (default `FOR.SELECTION_TIMES`): PCX five tests at 30 s and every 60 s from then, the last 30 s before the end (PI, 2026-12-09)
 SELECTION_LAST_SECONDS = 10.0          # SessionConfig.selectionLastSeconds: no scheduled selection starts in the last seconds
 
 
@@ -35,9 +36,10 @@ def instances_of(code, data=None, mirrors=None):
         m, s = c["map"], c["settings"]
         base = value_maps.ValueMap(tuple(value_maps.Bump(**b) for b in m["bumps"]), {**m["noise"], "sd": FOR.REWARD_STD}, m["equaliser"])          # the noise of the build (FOR.REWARD_STD), not the one the cell was realised at
         duration = float(c.get("duration", FOR.SECONDS))
-        times = [t for t in FOR.SELECTION_TIMES if t <= duration - SELECTION_LAST_SECONDS]
-        schedule = {"selectionTimes.Array.size": len(times), **{f"selectionTimes.Array.data[{i}]": t for i, t in enumerate(times)}, "selectionFinal": len(times) < len(FOR.SELECTION_TIMES)}          # the last selection is the final one, at the clock's 0, when no time is left for it
-        for kind, valuemap in (("S", base), ("M", base.transposed())) if mirrors else (("S", base),):
+        planned = SCHEDULES.get(code, FOR.SELECTION_TIMES)
+        times = [t for t in planned if t <= duration - SELECTION_LAST_SECONDS]
+        schedule = {"selectionTimes.Array.size": len(times), **{f"selectionTimes.Array.data[{i}]": t for i, t in enumerate(times)}, "selectionFinal": len(times) < len(planned), "selectionPoolSets": len(planned)}          # the last selection is the final one, at the clock's 0, when no time is left for it
+        for kind, valuemap in (("S", base), ("M", base.mirror())) if mirrors else (("S", base),):
             fields = FOR._fields({"tileRadius": s["tile_radius"]}, c["world_seed"], valuemap)
             session_fields = {"sessionDuration": float(c.get("duration", FOR.SECONDS)), "instructionsFile": f"Experiments/{code}/instructions_S{n}.txt", "isPractice": False, "crosshairRadius": FOR.CROSSHAIR_RADIUS,
                               "crosshairRingSizeDeg": FOR.CROSSHAIR_RING_DEG, **FOR.FEEDBACK_FIELDS, "rewardFeedbackMax": float(c["feedback_max"]), **FOR.SELECTION_FIELDS, **{k: v for k, v in FOR.DENSE_SELECTION_FIELDS.items() if not k.startswith("selectionTimes")}, **schedule, **FOR.CONTROLS_FIELDS, "scoreMoneyPer100Points": BONUS_PER_100_POINTS, **score_bar_fields(f"{code}_{kind}{n}")}

@@ -75,7 +75,7 @@ def test_the_log_keeps_what_was_reported_without_the_secret(tmp_path, capsys):
 def test_the_catalog_lists_the_experiments_in_menu_order_with_their_prerequisites():
     experiments = database.catalog_experiments()
     codes = [e["code"] for e in experiments]
-    assert codes == ["TUT", "PCX", "PSC"] and [e["order"] for e in experiments] == list(range(1, len(codes) + 1))
+    assert codes == ["TUT", "PCX"] and [e["order"] for e in experiments] == list(range(1, len(codes) + 1))
     by = {e["code"]: e for e in experiments}
     assert by["TUT"]["requires"] == [] and by["TUT"]["title"] == "Tutorial" and by["PCX"]["requires"] == ["TUT"] and by["PCX"]["title"] == "Study A"
 

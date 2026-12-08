@@ -8,6 +8,7 @@ CODE = "PCX"
 TITLE = "Study A"                 # what participants see (the menu, the screens); our name for it is NAME
 NAME = "Complexity study"
 REQUIRES = ("TUT",)
+SHUFFLE_SESSIONS = True           # every participant plays all six sessions (the three base maps and their transposed copies) in an order drawn for them (`session_order.py`, PI 2026-12-09)
 TEMPLATE_SESSION = "FOR_S1"
 
 
@@ -16,8 +17,14 @@ def instances():
 
 
 def groups():
-    return tabled.groups_of(CODE)
+    """Both groups play every session (S1-S3, then M1-M3, the order the shuffle starts from)."""
+    base = tabled.groups_of(CODE)
+    if not base:
+        return base
+    names = [i.name for i in tabled.instances_of(CODE, mirrors=True)]
+    every = sorted(names, key=lambda n: (n.split("_")[1][0] != "S", n))
+    return {g: every for g in base}
 
 
 def texts():
-    return {f"instructions_S{n}.txt": instruction_page() for n in range(1, len(groups()["A"]) + 1)}
+    return {f"instructions_S{n}.txt": instruction_page() for n in range(1, len(groups()["A"]) // 2 + 1)}

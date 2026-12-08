@@ -27,7 +27,7 @@ MonoBehaviour:
   selectionEvery: 1
   selectionLeavings: 
   selectionSets: 1
-  selectionSeconds: 30
+  selectionSeconds: 45
   selectionFinal: 1
   selectionScoreFinalOnly: 0
   selectionUntimedBreaks: 0
@@ -39,7 +39,7 @@ MonoBehaviour:
   selectionFruitSeconds: 0.05
   selectionLastSeconds: 10
   selectionMinBushes: 1
-  selectionText: Select the 5 most valuable bushes
+  selectionText: Select the {picks} most valuable bushes
   selectionSetSize: 5
   selectionArcSpan: 84
   selectionDistance: 16
@@ -57,11 +57,16 @@ MonoBehaviour:
   - 90
   - 135
   selectionMaxWait: 10
-  selectionPicks: 5
+  selectionPicks: 10
   selectionGridSpacing: 7
   selectionGridDistance: 28
   selectionGridPreset: balanced
-  selectionTopKPoints: 100
+  selectionGridPlan: fine
+  selectionGridNodes: 9
+  selectionFitStage: 1
+  selectionViewRect: {x: 0.03, y: 0.05, z: 0.97, w: 0.95}
+  selectionHexMargin: 1
+  selectionTopKPoints: 200
   selectionPaid: all
   selectionRimScale: 1.15
   selectionRimBoost: 3
@@ -101,9 +106,9 @@ MonoBehaviour:
   scoreCaptionSelection: Points earned from tests
   scoreNote: '**Payment** is based on total points earned'
   scoreBarMarks:
-  - 704
-  - 1703
-  scoreMoneyPer100Points: 0.05
+  - 974
+  - 2655
+  scoreMoneyPer100Points: 0.03
   scoreStarHints:
   - You earned less than the unselective forager, who takes every nearby bush. To
     improve, spend more time harvesting from nearby bushes.
@@ -126,10 +131,10 @@ MonoBehaviour:
     or unselect. Enter: confirm'
   rewardFunction:
     bumps:
-    - centerShape: 1
-      centerColor: 0
-      width: 0.3396819
-      widthColor: 0.6793638
+    - centerShape: 0.65
+      centerColor: 0.35
+      width: 0.18502103
+      widthColor: 0.37004206
       angle: 0
       height: 6
   rewardStd: 0.5
@@ -223,16 +228,16 @@ MonoBehaviour:
   assignment: tiles
   rewardStage: 
   designJson: '{"calibrator": 3, "cell": "tutorial part 2", "experiment": "TUT",
-    "index": 2, "instance": "TUT_S2", "knobs": {"aspect": 0.5, "class": "additive",
-    "corner": [1, 0], "duration": 180, "gini": 0.5, "travel_time": 5.0, "world_seed":
+    "index": 2, "instance": "TUT_S2", "knobs": {"aspect": 0.5, "at": [0.65, 0.35],
+    "class": "stretched", "duration": 180, "gini": 0.5, "travel_time": 4.0, "world_seed":
     9182}, "nuisance_draw": 0, "transposed": false, "tutorial": true, "value_map":
-    {"bumps": [{"angle": 0.0, "center_color": 0.0, "center_shape": 1.0, "height":
-    6.0, "width": 0.3396819004947697, "width_color": 0.6793638009895393}], "equaliser":
+    {"bumps": [{"angle": 0.0, "center_color": 0.35, "center_shape": 0.65, "height":
+    6.0, "width": 0.18502102773723772, "width_color": 0.37004205547447544}], "equaliser":
     {"type": "gain", "value": 1.0}, "noise": {"sd": 0.5, "type": "flat"}}, "value_map_descriptors":
-    {"effective_weight_color": 1.6803, "effective_weight_shape": 4.2876, "effective_weight_total":
-    5.968, "fraction_above_half_max": 0.2516, "gini": 0.5, "interaction": 0.0701,
-    "log_interaction": 0.0, "max": 6.0, "mean": 1.8641, "min": 0.0267, "nonlinearity":
-    0.1068, "range": 5.9733, "shape_share": 0.7184}, "world_seed": 9182}'
+    {"effective_weight_color": 3.0761, "effective_weight_shape": 7.9534, "effective_weight_total":
+    11.0295, "fraction_above_half_max": 0.2783, "gini": 0.5, "interaction": 0.0855,
+    "log_interaction": 0.0, "max": 6.0, "mean": 1.9508, "min": 0.0027, "nonlinearity":
+    0.6455, "range": 5.9973, "shape_share": 0.7211}, "world_seed": 9182}'
   shapeVaries: 1
   shapeWhenFixed: 0.5
   colorVaries: 1
@@ -247,13 +252,13 @@ MonoBehaviour:
   fruitExposureCompensation: 1
   canopyTintDark: {r: 0.55, g: 0.7, b: 0.65, a: 1}
   canopyTintLight: {r: 1.3, g: 1.2, b: 1.3, a: 1}
-  tileRadius: 46.33236
+  tileRadius: 42.14657
   tileRampWidth: 14
   tileMoistureLevels: 4
-  tileBushes: 7
-  tileClusterRadius: 12
-  tileClusterSpacing: 8
-  tileArrangement: random
+  tileBushes: 15
+  tileClusterRadius: 14
+  tileClusterSpacing: 7
+  tileArrangement: hex
   tilePlacement: balanced
   tileCoverageMin: 0
   tileStartSpreadMin: 0

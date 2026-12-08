@@ -67,7 +67,7 @@ def test_the_feature_rule_is_the_one_that_overlaps_the_picks_most():
 def test_the_picks_are_the_highest_predictions_and_random_without_one():
     rng = np.random.default_rng(0)
     assert lm._pick_from(np.array([0.1, 0.9, 0.5, 0.7]), rng, 4, k=2) == [1, 3]
-    picks = lm._pick_from(None, rng, 25)
+    picks = lm._pick_from(None, rng, 25, k=5)
     assert len(set(picks)) == 5 and all(0 <= i < 25 for i in picks)
 
 

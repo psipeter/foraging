@@ -1,6 +1,6 @@
 """Harvest strategy of participants and agents in one plot: how many bushes are taken per patch visit against how much better than the nearest bush the ones taken are.
 
-    ./venv/bin/python scripts/strategy_plot.py --mode paper [--out results/learning/strategy_scores] [--labels anon|id] [--png]
+    ./venv/bin/python scripts/strategy_plot.py --mode paper [--out figures/learning/strategy_scores] [--labels anon|id] [--png]
     ./venv/bin/python scripts/strategy_plot.py --mode presentation
 
 Reads the tidy tables of `learning_measures.py`: `results/learning/humans.csv` (`learning_measures.py humans`) and the agent files (`learning_measures.py agents PCX`, `... agents PSC PSP --worlds 1`,
@@ -27,6 +27,7 @@ import pandas as pd  # noqa: E402
 from matplotlib.lines import Line2D  # noqa: E402
 
 import plots  # noqa: E402
+import figure_paths
 
 ROOT = Path(__file__).resolve().parent.parent
 LEARNING = ROOT / "results" / "learning"
@@ -179,7 +180,7 @@ def figure(people, agents, mode="paper", label_kind="anon"):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--mode", required=True, choices=sorted(plots.MODES), help="paper (6.5 in wide, 9 pt text) or presentation (10.6 in, 15 pt); required, as in evidence_integration")
-    ap.add_argument("--out", default=str(LEARNING / "strategy_scores"), help="path without extension; writes <out>.svg and <out>.pdf (and .png with --png)")
+    ap.add_argument("--out", default=str(figure_paths.figure_path("learning", "strategy_scores")), help="path without extension; writes <out>.svg and <out>.pdf (and .png with --png)")
     ap.add_argument("--labels", choices=["anon", "id"], default="anon", help="P1, P2, ... (default) or the shortened Prolific id")
     ap.add_argument("--png", action="store_true", help="also write a PNG preview")
     ap.add_argument("--humans", default=str(HUMANS))
