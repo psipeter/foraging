@@ -41,7 +41,7 @@ def session_record(session):
     """The session's value map, its descriptors, and its generated world's bushes (generated with the map)."""
     world, _ = dense_grid.load_world(session)
     rf = world.params.reward_function
-    bumps = tuple(value_maps.Bump(b["centerShape"], b["centerColor"], b["width"], b["widthColor"], b.get("angle", 0.0), b["height"]) for b in rf["bumps"])
+    bumps = tuple(value_maps.Bump.from_asset(b) for b in rf["bumps"])
     vm = value_maps.ValueMap(bumps)
     seed = int(load_session(session).world_seed)
     w = sim.get_worlds(session, [seed])[0]

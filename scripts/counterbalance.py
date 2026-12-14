@@ -96,7 +96,7 @@ def figure(out):
         for col, (code, n) in enumerate(SEQUENCE):
             base = world.load_session(f"{code}_S{n}")
             name = names(code, n, group, dominant(base.reward_function["bumps"]))
-            bumps = tuple(value_maps.Bump(b["centerShape"], b["centerColor"], b["width"], b["widthColor"], b.get("angle", 0.0), b["height"]) for b in world.load_session(name).reward_function["bumps"])
+            bumps = tuple(value_maps.Bump.from_asset(b) for b in world.load_session(name).reward_function["bumps"])
             axis, field = value_maps.ValueMap(bumps).grid()
             ax = axes[row, col]
             ax.imshow(field.T, origin="lower", extent=(0, 1, 0, 1), cmap="Blues", vmin=0, vmax=9)

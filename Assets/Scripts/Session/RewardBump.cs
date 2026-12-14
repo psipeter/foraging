@@ -5,6 +5,8 @@ using UnityEngine;
 // `width` is the spread along shape; `widthColor` the spread along color, and 0 (the default) means the same as `width`, a round bump.
 // `angle` (degrees, 0 = the axes of the plane) turns the bump about its center, so the spreads lie along the turned axes: `width` along the axis that
 // is `angle` from the shape axis, `widthColor` along the one at right angles (an elongated, tilted bump no one-feature term can make).
+// Two optional terms (PI, 2026-12-14; both off reproduce the plain bump): `tilt` multiplies the height by max(0, 1 + tilt * u / width), u the offset from the center along the `width` axis (a bump whose
+// height rises along its long axis); `flat` drops the second axis, so the value depends on u alone (a Gaussian in one feature, constant along the other; `widthColor` is ignored).
 // Summed by RewardFunction; mirrored by bush_value in scripts/world.py.
 [Serializable]
 public class RewardBump
@@ -17,6 +19,10 @@ public class RewardBump
     [Tooltip("Degrees the bump is turned about its center; 0 = spreads along the shape and color axes.")]
     [SerializeField] private float angle = 0f;
     [SerializeField] private float height = 1f;
+    [Tooltip("The height rises along the width axis: it is multiplied by max(0, 1 + tilt * u / width), u the offset from the center along that axis. 0 = a plain bump.")]
+    [SerializeField] private float tilt = 0f;
+    [Tooltip("No second axis: the value depends only on the offset along the width axis (a Gaussian in one feature, constant along the other; widthColor is ignored).")]
+    [SerializeField] private bool flat = false;
 
     public float CenterShape => centerShape;
     public float CenterColor => centerColor;
@@ -24,6 +30,8 @@ public class RewardBump
     public float WidthColor => widthColor;
     public float Angle => angle;
     public float Height => height;
+    public float Tilt => tilt;
+    public bool Flat => flat;
 
     public float Evaluate(float shape, float color)
     {
@@ -39,6 +47,18 @@ public class RewardBump
             dc = -ds * sin + dc * cos;
             ds = along;
         }
-        return height * Mathf.Exp(-(ds * ds / (2f * sigmaShape * sigmaShape) + dc * dc / (2f * sigmaColor * sigmaColor)));
+        float exponent = ds * ds / (2f * sigmaShape * sigmaShape);
+        if (!flat)
+        {
+            exponent += dc * dc / (2f * sigmaColor * sigmaColor);
+        }
+
+        float value = height * Mathf.Exp(-exponent);
+        if (tilt != 0f)
+        {
+            value *= Mathf.Max(0f, 1f + tilt * ds / sigmaShape);
+        }
+
+        return value;
     }
 }

@@ -51,7 +51,7 @@ def session_fn(name):
     import value_maps
     import world
     sess = world.load_session(name)
-    bumps = tuple(value_maps.Bump(b["centerShape"], b["centerColor"], b["width"], b["widthColor"], b.get("angle", 0.0), b["height"]) for b in sess.reward_function["bumps"])
+    bumps = tuple(value_maps.Bump.from_asset(b) for b in sess.reward_function["bumps"])
     return value_maps.ValueMap(bumps).evaluate
 
 

@@ -298,6 +298,8 @@ public class WorldData
             current[$"reward.bump{i}.height"] = bumps[i].Height;
             current[$"reward.bump{i}.widthColor"] = bumps[i].WidthColor;
             current[$"reward.bump{i}.angle"] = bumps[i].Angle;
+            current[$"reward.bump{i}.tilt"] = bumps[i].Tilt;
+            current[$"reward.bump{i}.flat"] = bumps[i].Flat ? 1f : 0f;
         }
 
         var mismatches = new List<string>();
@@ -309,11 +311,11 @@ public class WorldData
             }
         }
 
-        // A bump's color spread or angle, when it is not 0, is written only when present, so a file without it was made without it and a config that has it now is stale; so is a config that has a bump
+        // A bump's color spread, angle, tilt or flat flag, when it is not 0, is written only when present, so a file without it was made without it and a config that has it now is stale; so is a config that has a bump
         // the file has none of (every bump's centre is in the file, so a missing `.centerShape` is a bump added since).
         foreach (KeyValuePair<string, float> entry in current)
         {
-            bool newer = entry.Key.EndsWith(".centerShape") || ((entry.Key.EndsWith(".widthColor") || entry.Key.EndsWith(".angle")) && !Mathf.Approximately(entry.Value, 0f));
+            bool newer = entry.Key.EndsWith(".centerShape") || ((entry.Key.EndsWith(".widthColor") || entry.Key.EndsWith(".angle") || entry.Key.EndsWith(".tilt") || entry.Key.EndsWith(".flat")) && !Mathf.Approximately(entry.Value, 0f));
             if (newer && Array.IndexOf(_checkNames, entry.Key) < 0)
             {
                 mismatches.Add(entry.Key);

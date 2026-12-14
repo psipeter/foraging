@@ -137,8 +137,8 @@ def load_session(name="FIX_T0", **overrides):
 # --------------------------------------------------------------------------------------------------
 
 def bush_value(reward_function, shape, color):
-    """R_bush = the sum of the reward function's Gaussian bumps over (shape, colour), each turned by its `angle` (degrees) about its centre (`RewardBump.Evaluate`); the value
-    map of `scripts/value_maps.py`; moisture never pays; no normalization."""
+    """R_bush = the sum of the reward function's Gaussian bumps over (shape, colour), each turned by its `angle` (degrees) about its centre (`RewardBump.Evaluate`), optionally tilted
+    (`tilt`: the height rises along the `width` axis) and flat (`flat`: a Gaussian along the `width` axis alone); the value map of `scripts/value_maps.py`; moisture never pays; no normalization."""
     value = 0.0
     for b in reward_function.get("bumps") or []:
         sigma_shape = max(float(b["width"]), 1e-4)
@@ -149,7 +149,14 @@ def bush_value(reward_function, shape, color):
         if angle != 0.0:                                           # the spreads lie along the axes turned by `angle`: `width` along the turned shape axis
             cos, sin = math.cos(math.radians(angle)), math.sin(math.radians(angle))
             ds, dc = ds * cos + dc * sin, -ds * sin + dc * cos
-        value = value + float(b["height"]) * np.exp(-(ds * ds / (2.0 * sigma_shape ** 2) + dc * dc / (2.0 * sigma_color ** 2)))
+        exponent = ds * ds / (2.0 * sigma_shape ** 2)
+        if not b.get("flat"):                                      # `flat`: no second axis, the value depends on the offset `ds` along the `width` axis alone (a Gaussian in one feature when `angle` is 0 or 90)
+            exponent = exponent + dc * dc / (2.0 * sigma_color ** 2)
+        term = float(b["height"]) * np.exp(-exponent)
+        tilt = float(b.get("tilt") or 0.0)
+        if tilt != 0.0:                                            # `tilt`: the height rises along the `width` axis, max(0, 1 + tilt * ds / sigma_shape)
+            term = term * np.maximum(0.0, 1.0 + tilt * ds / sigma_shape)
+        value = value + term
     return value + np.zeros(np.broadcast(shape, color).shape)       # (an array of the features' shape even with no bump)
 
 
@@ -426,6 +433,10 @@ def check_values(params):
             out[f"reward.bump{i}.widthColor"] = float(b["widthColor"])
         if float(b.get("angle") or 0.0) != 0.0:
             out[f"reward.bump{i}.angle"] = float(b["angle"])
+        if float(b.get("tilt") or 0.0) != 0.0:                      # (the tilt and the flat flag, written only when set, like the two above)
+            out[f"reward.bump{i}.tilt"] = float(b["tilt"])
+        if b.get("flat"):
+            out[f"reward.bump{i}.flat"] = 1.0
     return out
 
 

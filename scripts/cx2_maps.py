@@ -22,6 +22,7 @@ import numpy as np
 
 import figure_paths
 import value_composition as vc
+import value_maps
 
 INK, MUTED = "#1f2933", "#52606d"
 COLORS = ("#eef3fb", "#bcd3ee", "#7aa6d8", "#3f78b5", "#1c4f8a", "#0b2a52")            # the project's one-hue ramp (session_maps.py)
@@ -50,6 +51,28 @@ def hard(s, c, tall=(1.0, 0.16), short=(0.7, 0.26)):
 
 
 MAPS = {"easy": easy, "medium": medium, "hard": hard}
+
+
+def diagonal_function(p):
+    """The numeric map of the diagonal family (PI, 2026-12-14; parameters as in `value_maps.DIAGONAL_PARAMS`): a Gaussian bump in shape and one in colour plus a ridge along a diagonal (a Gaussian across the line `shape - colour = offset` ('main') or
+    `shape + colour = 1 + offset` ('anti'), tapered along it by a Gaussian of centre `t0` and width `w_t` and tilted by `grad`), scaled 0 to 1 over the grid it is given."""
+    def f(s, c):
+        additive = p["a_s"] * bump(s, p["s0"], p["w_s"]) + p["a_c"] * bump(c, p["c0"], p["w_c"])
+        across, along = ((s - c), (s + c - 1.0)) if p["kind"] == "main" else ((s + c - 1.0), (s - c))
+        across, along = (across - p["offset"]) / np.sqrt(2.0), along / np.sqrt(2.0)
+        ridge = p["amp"] * bump(across, 0.0, p["w_d"]) * bump(along, p["t0"], p["w_t"]) * np.clip(1.0 + p["grad"] * (along - p["t0"]) / p["w_t"], 0.0, None)
+        return unit(additive + ridge)
+    return f
+
+
+DIAGONAL_FUNCTIONS = {name: diagonal_function(p) for name, p in value_maps.DIAGONAL_PARAMS.items()}          # the picked maps, apart from MAPS (the three of the CX2 study as built)
+
+BUILT_MAPS = dict(MAPS)
+
+
+def use_diagonal(on=True):
+    """Make this process's registry the picked diagonal maps under the names easy / medium / hard (True), or the built ones (False): the item builder, the recovery model and the learners look maps up by those names. Call it before a worker pool is created (workers inherit it)."""
+    MAPS.update({level: DIAGONAL_FUNCTIONS[f"diag_{level}"] if on else BUILT_MAPS[level] for level in BUILT_MAPS})
 
 
 def describe(name):

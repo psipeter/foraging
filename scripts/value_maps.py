@@ -5,6 +5,7 @@ map). It serialises to JSON, evaluates on arrays, is described by continuous des
 reward fields `world.py` reads (`bumps`) and to the field settings `build_experiment.py` writes. The reward complexity ladder (additive, multiplicative, non-separable) has one
 constructor each; the seed draws what a knob does not fix (the corner or centre, the tilt, which feature has the long axis).
 
+`cx2` writes the three CX2 maps of the feature-learning study with the same primitive (a one-feature bump is a bump with a very wide spread along the other feature, a hole a bump of negative height). `diagonal` writes the three picked diagonal maps (2026-12-14) with two optional terms of the bump, `tilt` (the height rises along the bump's long axis) and `flat` (a bump in one feature alone), so that they are exact.
 The value map is the expected bush reward before per-fruit noise; moisture never pays. Descriptors are computed on a uniform grid over the unit plane.
 """
 
@@ -20,13 +21,22 @@ GRID = 101
 
 @dataclass(frozen=True)
 class Bump:
-    """A Gaussian bump (`world.bush_value`'s `bumps`): `width` along the axis turned `angle` degrees from the shape axis, `width_color` along the other (0 = round)."""
+    """A Gaussian bump (`world.bush_value`'s `bumps`): `width` along the axis turned `angle` degrees from the shape axis, `width_color` along the other (0 = round).
+    Two optional terms (PI, 2026-12-14; both 0 / False reproduce the plain bump exactly): `tilt` multiplies the height by max(0, 1 + tilt * u / width), u the offset from the centre along the `width` axis (a bump whose height rises along its long axis); `flat` drops the second axis
+    altogether, so the value depends only on u (a Gaussian in one feature, constant along the other; the spread `width_color` is ignored)."""
     center_shape: float = 0.5
     center_color: float = 0.5
     width: float = 0.2
     width_color: float = 0.0
     angle: float = 0.0
     height: float = 1.0
+    tilt: float = 0.0
+    flat: bool = False
+
+    @classmethod
+    def from_asset(cls, b):
+        """A bump from one entry of a session's reward function (the serialized, camel-case names)."""
+        return cls(b["centerShape"], b["centerColor"], b["width"], b.get("widthColor") or 0.0, b.get("angle", 0.0), b["height"], float(b.get("tilt") or 0.0), bool(b.get("flat")))
 
 
 @dataclass(frozen=True)
@@ -53,6 +63,8 @@ class ValueMap:
         """The mirror of the map about the line shape = colour: every bump's centre and spreads swap between the two features (an axis-aligned bump swaps its two widths, a turned one is turned to 90 degrees minus its angle).
         Gini, interaction and nonlinearity are unchanged (the counterbalance of which feature dominates: `counterbalance.py`)."""
         def flip(b):
+            if b.flat or b.tilt != 0.0:                                    # the general rule (the bump's own width axis turned to 90 degrees minus its angle); u, the tilt and the flat axis go with it
+                return Bump(b.center_color, b.center_shape, b.width, b.width_color, 90.0 - b.angle, b.height, b.tilt, b.flat)
             if b.angle == 0.0:
                 return Bump(b.center_color, b.center_shape, b.width_color or b.width, b.width if b.width_color else 0.0, 0.0, b.height)
             return Bump(b.center_color, b.center_shape, b.width, b.width_color, 90.0 - b.angle, b.height)
@@ -60,11 +72,11 @@ class ValueMap:
 
     def is_self_mirror(self, tol=1e-6):
         """True when `transposed` leaves the map as it is: every bump axis-aligned, round or lying on the diagonal (the same centre coordinate and spread along shape and colour): a round Gaussian in the corner (1, 1)."""
-        return all(b.angle == 0.0 and abs(b.center_shape - b.center_color) < tol and abs(b.width - (b.width_color or b.width)) < tol for b in self.bumps)
+        return all(b.angle == 0.0 and not b.flat and b.tilt == 0.0 and abs(b.center_shape - b.center_color) < tol and abs(b.width - (b.width_color or b.width)) < tol for b in self.bumps)
 
     def reflected_colour(self):
         """The map reflected in colour (colour -> 1 - colour; a turned bump is turned the other way): Gini, interaction and nonlinearity are unchanged."""
-        return ValueMap(tuple(Bump(b.center_shape, 1.0 - b.center_color, b.width, b.width_color, -b.angle, b.height) for b in self.bumps), self.noise, self.equaliser)
+        return ValueMap(tuple(Bump(b.center_shape, 1.0 - b.center_color, b.width, b.width_color, -b.angle, b.height, b.tilt, b.flat) for b in self.bumps), self.noise, self.equaliser)
 
     def mirror(self):
         """The map of a mirror session (`<code>_M<n>`): the transposed map (shape and colour swapped), or, for a map that equals its own transpose (a round corner Gaussian: the copy would be the same session), the map reflected
@@ -81,7 +93,7 @@ class ValueMap:
         if self.noise["type"] != "flat":
             raise NotImplementedError(f"noise {self.noise['type']!r} needs path B (the world generator draws a flat SD)")
         gain = self.gain()
-        bumps = [{"centerShape": b.center_shape, "centerColor": b.center_color, "width": b.width, "widthColor": b.width_color, "angle": b.angle, "height": gain * b.height} for b in self.bumps]
+        bumps = [{"centerShape": b.center_shape, "centerColor": b.center_color, "width": b.width, "widthColor": b.width_color, "angle": b.angle, "height": gain * b.height, "tilt": b.tilt, "flat": b.flat} for b in self.bumps]
         return {"reward_function": {"bumps": bumps}, "reward_std": float(self.noise["sd"])}
 
     def fields(self):
@@ -198,6 +210,78 @@ def nonseparable(seed, scale=4.0, across=0.2, aspect=3.0, std=0.6):
     rng = np.random.default_rng(seed)
     angle = float(rng.uniform(25.0, 65.0) * rng.choice([-1.0, 1.0]))
     return gaussian(float(rng.uniform(0.35, 0.65)), float(rng.uniform(0.35, 0.65)), across, aspect, angle, scale, std)
+
+
+# --------------------------------------------------------------------------------------------------
+# The CX2 maps (the feature-learning study, PI 2026-12-10): three maps of rising conjunction, written with the one primitive
+# --------------------------------------------------------------------------------------------------
+
+RIDGE_SPREAD = 50.0       # the spread of a one-feature bump along the other feature: over the unit plane it varies by 0.005% (a Gaussian bump, not a new primitive: `world.bush_value` and `RewardBump.Evaluate` need no change)
+CX2_MAPS = ("easy", "medium", "hard")
+
+
+def ridge(feature, centre, width, height=1.0):
+    """A bump that depends on one feature alone (a Gaussian in `feature`, "shape" or "colour", constant along the other): a plus is two of them. Heights may be negative (a hole, summed with the others)."""
+    if feature == "shape":
+        return Bump(centre, 0.5, width, RIDGE_SPREAD, 0.0, height)
+    if feature == "colour":
+        return Bump(0.5, centre, RIDGE_SPREAD, width, 0.0, height)
+    raise ValueError(f"feature must be 'shape' or 'colour', not {feature!r}")
+
+
+def cx2(name, peak=6.0, std=0.6):
+    """A CX2 map (`cx2_maps.py` is the harness's own copy: `test_value_maps.py` checks that the two agree up to a constant): a sum of bumps whose highest bush pays `peak` at gain 1.
+    easy    an off-centre plus, two one-feature bumps (shape near 0.3, colour near 0.7), shape twice colour: separable
+    medium  an equal plus with a hole (a round bump of negative height) at its crossing: main effects and a conjunction; the best bush is four-way tied, one on each side of the hole
+    hard    two round bumps at opposite interior corners, a tall narrow one at (0.2, 0.8) and a short wide one (70% of its height) at (0.8, 0.2): conjunction almost alone
+    The map has no baseline: its lowest bush pays a little above 0, the constant the harness's maps scale away (the variance shares are the same)."""
+    if name == "easy":
+        bumps = [ridge("shape", 0.3, 0.2, 2.0), ridge("colour", 0.7, 0.2, 1.0)]
+    elif name == "medium":
+        axis = np.linspace(0.0, 1.0, GRID)
+        plus = np.exp(-0.5 * ((axis[:, None] - 0.3) / 0.2) ** 2) + np.exp(-0.5 * ((axis[None, :] - 0.7) / 0.2) ** 2)
+        span = float(plus.max() - plus.min())                                    # the plus has range 1 before the hole is cut: the hole (height 0.8) is then 80% of the plus's range
+        bumps = [ridge("shape", 0.3, 0.2, 1.0 / span), ridge("colour", 0.7, 0.2, 1.0 / span), Bump(0.3, 0.7, 0.12, 0.0, 0.0, -0.8)]
+    elif name == "hard":
+        bumps = [Bump(0.2, 0.8, 0.16, 0.0, 0.0, 1.0), Bump(0.8, 0.2, 0.26, 0.0, 0.0, 0.7)]
+    else:
+        raise ValueError(f"unknown CX2 map {name!r}: one of {', '.join(CX2_MAPS)}")
+    raw = ValueMap(tuple(bumps), {"type": "flat", "sd": std})
+    scale = float(peak) / float(raw.grid(201)[1].max())                       # the 201-point grid holds every tied best bush of the maps (multiples of 0.005)
+    return ValueMap(tuple(Bump(b.center_shape, b.center_color, b.width, b.width_color, b.angle, round(b.height * scale, 6)) for b in bumps), {"type": "flat", "sd": std})
+
+
+# --------------------------------------------------------------------------------------------------
+# The diagonal maps (PI, 2026-12-14): a one-feature bump on each feature plus a tilted diagonal ridge, written exactly with the tilt and flat terms of the bump
+# --------------------------------------------------------------------------------------------------
+
+DIAGONAL_PARAMS = {   # the picked maps (PI, 2026-12-14; searched by `cx2_additive_diagonal.py`, picked in `cx2_diag_grid.py`): f(shape) + g(colour) + a diagonal ridge, see `cx2_maps.diagonal_function`
+    "diag_easy": {"a_s": 0.648537696149634, "s0": 0.3287953493418878, "w_s": 0.27005367038939176, "a_c": 0.6974485349294122, "c0": 0.801762643797865, "w_c": 0.27880867098683404, "kind": 'anti', "offset": 0.2506238629355269, "w_d": 0.13931437214326134, "amp": 0.3945618277939043, "t0": 0.10690784332698433, "w_t": 0.17812705900192327, "grad": 0.23360054755607185},
+    "diag_medium": {"a_s": 0.0314013565965211, "s0": 0.40238861029494, "w_s": 0.17394634483007232, "a_c": 0.3442081141686497, "c0": 0.18973627832799944, "w_c": 0.25377380467659105, "kind": 'main', "offset": 0.02626073902207532, "w_d": 0.13581692434931603, "amp": 0.4124579269605262, "t0": 0.25161408891775344, "w_t": 0.4100547212335707, "grad": 0.3722996867185018},
+    "diag_hard": {"a_s": 0.7237276226920452, "s0": 0.22760095985203277, "w_s": 0.2610809158552847, "a_c": 0.6468586575156156, "c0": 0.7832325028542144, "w_c": 0.21078555210757466, "kind": 'main', "offset": 0.29586881598968645, "w_d": 0.13459811666076738, "amp": 1.3209211879237124, "t0": 0.0548516360030169, "w_t": 0.4205532060847522, "grad": -0.47259971928161093},
+}
+DIAGONAL_MAPS = tuple(DIAGONAL_PARAMS)
+
+
+def diagonal_bumps(p):
+    """The three bumps of a diagonal map (parameters as in `DIAGONAL_PARAMS`), heights unscaled: a flat bump in shape, a flat bump in colour (its width axis turned 90 degrees onto colour), and the ridge, a bump turned +-45 degrees whose
+    `width` (along the ridge) and `width_color` (across it) are the ridge's spreads, centred where the ridge's axis crosses its taper, and tilted by the gradient along the ridge. Exact: the map is the sum of these (up to a constant, as every map here: no baseline)."""
+    root2 = float(np.sqrt(2.0))
+    if p["kind"] == "main":                         # across = (shape - colour - offset) / sqrt 2, along = (shape + colour - 1) / sqrt 2
+        centre, angle = ((1.0 + p["offset"] + p["t0"] * root2) / 2.0, (1.0 - p["offset"] + p["t0"] * root2) / 2.0), 45.0
+    else:                                           # across = (shape + colour - 1 - offset) / sqrt 2, along = (shape - colour) / sqrt 2
+        centre, angle = ((1.0 + p["offset"] + p["t0"] * root2) / 2.0, (1.0 + p["offset"] - p["t0"] * root2) / 2.0), -45.0
+    return [Bump(p["s0"], 0.5, p["w_s"], 0.0, 0.0, p["a_s"], 0.0, True), Bump(0.5, p["c0"], p["w_c"], 0.0, 90.0, p["a_c"], 0.0, True),
+            Bump(centre[0], centre[1], p["w_t"], p["w_d"], angle, p["amp"], p["grad"], False)]
+
+
+def diagonal(name, peak=6.0, std=0.6):
+    """A diagonal map (`cx2_maps.diagonal_function` is the harness's numeric copy: `test_value_maps.py` checks that the two agree up to a constant and a scale): a sum of bumps whose highest bush pays `peak` at gain 1, no baseline."""
+    if name not in DIAGONAL_PARAMS:
+        raise ValueError(f"unknown diagonal map {name!r}: one of {', '.join(DIAGONAL_MAPS)}")
+    bumps = diagonal_bumps(DIAGONAL_PARAMS[name])
+    scale = float(peak) / float(ValueMap(tuple(bumps)).grid(201)[1].max())
+    return ValueMap(tuple(Bump(b.center_shape, b.center_color, b.width, b.width_color, b.angle, round(b.height * scale, 9), b.tilt, b.flat) for b in bumps), {"type": "flat", "sd": std})
 
 
 # --------------------------------------------------------------------------------------------------
