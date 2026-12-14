@@ -75,12 +75,21 @@ def test_the_log_keeps_what_was_reported_without_the_secret(tmp_path, capsys):
 def test_the_catalog_lists_the_experiments_in_menu_order_with_their_prerequisites():
     experiments = database.catalog_experiments()
     codes = [e["code"] for e in experiments]
-    assert codes == ["TUT", "PCX"] and [e["order"] for e in experiments] == list(range(1, len(codes) + 1))
+    assert codes[0] == "TUT" and len(codes) == len(set(codes)) and [e["order"] for e in experiments] == list(range(1, len(codes) + 1))
     by = {e["code"]: e for e in experiments}
-    assert by["TUT"]["requires"] == [] and by["TUT"]["title"] == "Tutorial" and by["PCX"]["requires"] == ["TUT"] and by["PCX"]["title"] == "Study A"
+    assert by["TUT"]["requires"] == [] and by["TUT"]["title"] == "Tutorial"
+    assert all(e["requires"] == ["TUT"] and e["title"] for e in experiments[1:])                      # every other experiment needs the tutorial (which one it is changes with the catalog)
 
 
-def fake_build(tmp_path, commit, dirty=False, experiments=("PCX",), development=None):
+@pytest.fixture
+def stub_catalog(monkeypatch):
+    """A stated catalog (one experiment, XX) and session count (3): the build tests do not name a shipped experiment or read an asset from git."""
+    catalog = [{"code": "XX", "title": "Study X", "requires": [], "order": 1, "counts": True}]
+    monkeypatch.setattr(database, "catalog_experiments", lambda repo=None: catalog)
+    monkeypatch.setattr(database, "sessions_in_build", lambda commit, code, repo=None: 3)
+
+
+def fake_build(tmp_path, commit, dirty=False, experiments=("XX",), development=None):
     build = tmp_path / "build"
     (build / "StreamingAssets").mkdir(parents=True)
     (build / "StreamingAssets" / "build_info.json").write_text(json.dumps({"commit": commit, "dirty": dirty, **({} if development is None else {"development": development})}))
@@ -93,10 +102,10 @@ def head():
     return subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
 
 
-def test_a_builds_plan_takes_its_commit_and_experiments_from_the_build(tmp_path):
+def test_a_builds_plan_takes_its_commit_and_experiments_from_the_build(tmp_path, stub_catalog):
     plan = database.build_plan(fake_build(tmp_path, head(), dirty=True))
-    assert plan["commit"] == head() and [e["code"] for e in plan["experiments"]] == ["PCX"]
-    assert set(plan["sessions"]) == {"PCX"} and all(n > 0 for n in plan["sessions"].values())
+    assert plan["commit"] == head() and [e["code"] for e in plan["experiments"]] == ["XX"]
+    assert plan["sessions"] == {"XX": 3}
     assert plan["worlds"] == tmp_path / "build" / "StreamingAssets" / "Experiments"
     assert any("dirty" in note for note in plan["notes"])
 
@@ -111,19 +120,19 @@ def test_a_build_without_a_prerequisite_is_noted_and_one_without_experiments_is_
         database.build_plan(fake_build(tmp_path / "empty", head(), experiments=()))
 
 
-def test_a_development_builds_plan_is_marked_so_its_release_may_start_reduced_runs(tmp_path):
+def test_a_development_builds_plan_is_marked_so_its_release_may_start_reduced_runs(tmp_path, stub_catalog):
     assert database.build_plan(fake_build(tmp_path / "a", head(), development=True))["development"] is True
     assert database.build_plan(fake_build(tmp_path / "b", head(), development=False))["development"] is False
     assert database.build_plan(fake_build(tmp_path / "c", head()))["development"] is False             # an older build_info.json has no flag: a release
 
 
-def test_a_builds_description_names_its_kind_commit_size_and_parts_and_the_release_note_follows_it(tmp_path):
+def test_a_builds_description_names_its_kind_commit_size_and_parts_and_the_release_note_follows_it(tmp_path, stub_catalog):
     from datetime import datetime, timezone
     build = fake_build(tmp_path, head(), dirty=True, development=True)
     (build / "Build.bin").write_bytes(b"\0" * 3_000_000)
     now = datetime(2026, 11, 10, 17, 30, tzinfo=timezone.utc)
     subject, body = database.build_description(build, "reduced runs", now=now)
-    assert subject.startswith(f"Development build {head()[:7]} (dirty): 3 MB, parts PCX ")
+    assert subject.startswith(f"Development build {head()[:7]} (dirty): 3 MB, parts XX ")
     assert body.splitlines()[0] == "Reason: reduced runs" and head() in body and "2026-11-10 17:30 UTC" in body and "uncommitted changes" in body
     assert database.release_note(subject, "reduced runs") == f"{subject} | reduced runs" and database.release_note(subject) == subject
     release, _ = database.build_description(fake_build(tmp_path / "r", head(), development=False))

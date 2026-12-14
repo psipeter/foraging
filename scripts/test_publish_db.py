@@ -2,6 +2,7 @@
 
 import glob
 import json
+import subprocess
 import urllib.parse
 import uuid
 from pathlib import Path
@@ -34,21 +35,28 @@ def db(uri):
     conn.close()
 
 
-def test_publish_registers_experiments_files_and_release_and_can_be_repeated_without_losing_a_completion_code(db, tmp_path):
-    plan = {**database.build_plan(None, "HEAD"), "worlds": tmp_path}                 # the catalog of this repository, at HEAD
-    (tmp_path / "PCX").mkdir()
-    (tmp_path / "PCX" / "x_seed1.world").write_bytes(b"world bytes")
-    first = database.publish(db, plan, {"PCX": "KEEP-ME"})
+def test_publish_registers_experiments_files_and_release_and_can_be_repeated_without_losing_a_completion_code(db, tmp_path, monkeypatch):
+    catalog = [{"code": "TUT", "title": "Tutorial", "requires": [], "order": 1, "counts": False}, {"code": "XX", "title": "Study X", "requires": ["TUT"], "order": 2, "counts": True}]
+    monkeypatch.setattr(database, "catalog_experiments", lambda repo=None: catalog)                  # a stated catalog and session count, not the shipped ones
+    monkeypatch.setattr(database, "sessions_in_build", lambda commit, code, repo=None: 3)
+    commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+    build = tmp_path / "build"
+    (build / "StreamingAssets" / "Experiments" / "TUT").mkdir(parents=True)
+    (build / "StreamingAssets" / "Experiments" / "XX").mkdir()
+    (build / "StreamingAssets" / "build_info.json").write_text(json.dumps({"commit": commit, "dirty": False}))
+    (build / "StreamingAssets" / "Experiments" / "XX" / "x_seed1.world").write_bytes(b"world bytes")
+    plan = database.build_plan(build)                                                  # what a build holds: the experiments of the (stated) catalog that have files in it
+    first = database.publish(db, plan, {"XX": "KEEP-ME"})
     assert any("release" in line for line in first) and any(line.startswith("1 world") for line in first)
-    row = db.execute("select title, requires, sort_order, completion_code from public.experiments where code = 'PCX'").fetchone()
-    assert row["title"] == next(e["title"] for e in plan["experiments"] if e["code"] == "PCX") and row["requires"] == ["TUT"] and row["completion_code"] == "KEEP-ME"
+    row = db.execute("select title, requires, sort_order, completion_code from public.experiments where code = 'XX'").fetchone()
+    assert row["title"] == next(e["title"] for e in plan["experiments"] if e["code"] == "XX") and row["requires"] == ["TUT"] and row["completion_code"] == "KEEP-ME"
     database.publish(db, plan)                                                        # again, no code given: the registered one stays
-    assert db.execute("select completion_code from public.experiments where code = 'PCX'").fetchone()["completion_code"] == "KEEP-ME"
+    assert db.execute("select completion_code from public.experiments where code = 'XX'").fetchone()["completion_code"] == "KEEP-ME"
     offered = {r["experiment"]: r["n_sessions"] for r in db.execute("select experiment, n_sessions from public.release_experiments where build_commit = %s", (plan["commit"],))}
     assert offered == plan["sessions"]
     assert db.execute("select count(*) as n from public.worlds where name = 'x_seed1.world'").fetchone()["n"] == 1
-    database.register_experiment(db, "PCX", "Pilot: Complexity", ["TUT"], 2, "NEW-CODE")  # a code given later replaces it
-    assert db.execute("select completion_code from public.experiments where code = 'PCX'").fetchone()["completion_code"] == "NEW-CODE"
+    database.register_experiment(db, "XX", "Study X", ["TUT"], 2, "NEW-CODE")  # a code given later replaces it
+    assert db.execute("select completion_code from public.experiments where code = 'XX'").fetchone()["completion_code"] == "NEW-CODE"
 
 
 def test_a_read_only_operation_cannot_write(db):
