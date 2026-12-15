@@ -247,7 +247,7 @@ public class HarvestUI : MonoBehaviour
         TextMeshProUGUI tmp = instance.GetComponentInChildren<TextMeshProUGUI>();
         if (tmp != null)
         {
-            tmp.text = sessionConfig != null && sessionConfig.SelectionDesign == "dense" ? $"? / {sessionConfig.SelectionTopKPoints:0}" : "+???";
+            tmp.text = sessionConfig != null && sessionConfig.SelectionDesign == "dense" ? $"? / {(SelectionBreak.SealedMax > 0f ? SelectionBreak.SealedMax : sessionConfig.SelectionTopKPoints):0}" : "+???";
             tmp.fontStyle = FontStyles.Bold;
             tmp.font = UiStyle.DisplayFont;
             tmp.color = color;

@@ -591,3 +591,69 @@ def test_a_selection_break_before_the_clock_start_is_part_of_the_untimed_start()
     ctx = untimed_ctx([(10, "rank_break_start", {"break": 1}), (20, "rank_break_end", {"break": 1}), (40, "hint_dismissed", {"id": "x"}), (40, "clock_start", {"hint": "x"}), (160, "session_end", {})])
     results = by_name(v.check_clock_start(ctx))
     assert results["clock start"].status == PASS and results["timed part = sessionDuration"].status == PASS       # the break is not subtracted twice
+
+
+# --- the pair picker's choices (docs/PAIR_PICKER_PLAN.md): two bushes, one pick, selectionChoicePoints when it is the one worth more
+
+def choice_ctx(values, picked_id, points, correct, total=1, extra=None):
+    bushes = [{"id": i, "slot": i, "value": values[i], "rank": 1 if i == picked_id else None} for i in range(2)]
+    row = {"seq": 0, "set_index": 0, "pool_index": 0, "points": points, "correct_pairs": correct, "total_pairs": total, "bushes": bushes}
+    end = event(5.0, "rank_set_end", payload={"correct_pairs": correct, "total_pairs": total, "points": points})
+    ctx = golden()
+    ctx.row["config"] = {**dict(CONFIG, selectionDesign="dense", selectionPicks=8, selectionTopKPoints=200.0, selectionPaid="all", isPractice=False, selectionChoicePoints=10.0), **(extra or {})}
+    ctx.sets, ctx.events, ctx.pool_size = [row], [end], 1
+    return ctx
+
+
+def test_a_correct_choice_pays_the_choice_points_and_a_wrong_one_or_a_miss_pays_nothing():
+    assert all(r.status == PASS for r in dense_results(choice_ctx([4.0, 2.0], 0, 10.0, 1)).values())
+    wrong = dense_results(choice_ctx([4.0, 2.0], 1, 0.0, 0))
+    assert wrong["pairs"].status == PASS and wrong["points"].status == PASS
+    miss = dense_results(choice_ctx([4.0, 2.0], None, 0.0, 0))                                            # no bush ranked: the time ran out
+    assert miss["pairs"].status == PASS and miss["points"].status == PASS
+
+
+def test_a_choice_row_that_disagrees_with_its_picks_is_found():
+    assert dense_results(choice_ctx([4.0, 2.0], 1, 10.0, 0))["points"].status == FAIL                    # paid for a wrong choice
+    assert dense_results(choice_ctx([4.0, 2.0], 0, 0.0, 1))["points"].status == FAIL                     # a correct choice paid nothing
+    assert dense_results(choice_ctx([4.0, 2.0], 1, 0.0, 1))["pairs"].status == FAIL                      # the hit count says right for a wrong pick
+    assert dense_results(choice_ctx([4.0, 3.97], 1, 10.0, 1))["points"].status == PASS                   # within the tie either bush is correct
+    assert dense_results(choice_ctx([4.0, 2.0], 0, 0.0, 1, extra={"isPractice": True}))["points"].status == PASS      # a practice session pays 0
+
+
+def test_a_breaks_choices_pay_at_most_the_choice_max_and_it_counts_each_break_alone():
+    def row(i, pool_index, points):
+        bushes = [{"id": 0, "slot": 0, "value": 4.0, "rank": 1}, {"id": 1, "slot": 1, "value": 2.0, "rank": None}]
+        return {"seq": i, "set_index": pool_index, "pool_index": pool_index, "points": points, "correct_pairs": 1, "total_pairs": 1, "bushes": bushes}
+
+    def ctx_of(points):
+        ctx = choice_ctx([4.0, 2.0], 0, 10.0, 1, extra={"selectionChoiceMax": 25.0})
+        ctx.sets = [row(i, i, p) for i, p in enumerate(points)]
+        ctx.events = [event(1.0, "rank_break_start", payload={"break": 1, "pool_index": 0}), event(2.0, "rank_break_start", payload={"break": 2, "pool_index": 3})]
+        ctx.events += [event(5.0 + i, "rank_set_end", payload={"correct_pairs": 1, "total_pairs": 1, "points": p}) for i, p in enumerate(points)]
+        ctx.pool_size = len(points)
+        return ctx
+
+    assert dense_results(ctx_of([10.0, 10.0, 5.0, 10.0]))["points"].status == PASS           # the third choice of break 1 is cut to the 5 left; break 2 starts again from 0
+    assert dense_results(ctx_of([10.0, 10.0, 10.0, 10.0]))["points"].status == FAIL          # paid past the cap
+
+
+# --- the rank sets (docs/RANK_PROBES_PLAN.md): four bushes ranked in order, selectionRankPoints a correct pair
+
+def rank_ctx(values, ranked, points, correct, total=6, extra=None):
+    bushes = [{"id": i, "slot": i, "value": values[i], "rank": ranked.index(i) + 1 if i in ranked else None} for i in range(4)]
+    row = {"seq": 0, "set_index": 0, "pool_index": 0, "points": points, "correct_pairs": correct, "total_pairs": total, "bushes": bushes}
+    end = event(5.0, "rank_set_end", payload={"correct_pairs": correct, "total_pairs": total, "points": points})
+    ctx = golden()
+    ctx.row["config"] = {**dict(CONFIG, selectionDesign="dense", selectionPicks=8, selectionTopKPoints=200.0, selectionPaid="all", isPractice=False, selectionRankPoints=4.0), **(extra or {})}
+    ctx.sets, ctx.events, ctx.pool_size = [row], [end], 1
+    return ctx
+
+
+def test_a_rank_set_pays_the_rank_points_per_correct_pair_and_an_unfinished_one_only_the_pairs_ranked():
+    values = [4.0, 3.0, 2.0, 1.0]
+    assert all(r.status == PASS for r in dense_results(rank_ctx(values, [0, 1, 2, 3], 24.0, 6)).values())
+    assert all(r.status == PASS for r in dense_results(rank_ctx(values, [1, 0, 2, 3], 20.0, 5)).values())             # one pair swapped
+    assert all(r.status == PASS for r in dense_results(rank_ctx(values, [0, 1], 4.0, 1)).values())                   # timed out after two
+    assert dense_results(rank_ctx(values, [0, 1, 2, 3], 20.0, 6))["points"].status == FAIL                          # paid for five
+    assert dense_results(rank_ctx(values, [3, 2, 1, 0], 0.0, 6))["pairs"].status == FAIL                            # the hit count says right for the reverse order

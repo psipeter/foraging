@@ -106,7 +106,7 @@ Selection
 
 We will sometimes **test** what you've learned.
 
-In each test, **select** the {picks} most valuable bushes.
+For this test, **select** the {picks} most valuable bushes.
 
 Press [Enter] to continue
 
@@ -121,7 +121,12 @@ Scores stay **hidden** until later.
 Press [Enter] to continue
 
 @selection_start 2
-!objective Select the {picks} most valuable bushes
+Selection
+!objective Select the more valuable bush
+
+For this **test**, **select** the more valuable bush.
+
+Press [Enter] to continue
 
 @selection_start 3
 !objective Select the {picks} most valuable bushes

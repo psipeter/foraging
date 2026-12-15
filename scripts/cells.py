@@ -3,7 +3,7 @@
     ./venv/bin/python scripts/cells.py realize scripts/design/tables/FORX.json [--workers 6]
     ./venv/bin/python scripts/cells.py show FORX
 
-A table (`scripts/design/tables/<code>.json`) lists cells: {"id", "class" (additive, multiplicative, nonseparable, or "round" / "stretched": a Gaussian centred exactly at "at" ([shape, colour]), round or stretched by "aspect" (shape width over colour width, axes on the features), its size solved for the Gini), "gini", "travel_time"} and optionally "interaction".
+A table (`scripts/design/tables/<code>.json`) lists cells: {"id", "class" ("cx2": one of the CX2 maps of `value_maps.cx2`, "map" easy, medium or hard (with "family" "diagonal": the picked diagonal maps of `value_maps.diagonal`), with a "travel_time" and no Gini or interaction (they are measured); additive, multiplicative, nonseparable, or "round" / "stretched": a Gaussian centred exactly at "at" ([shape, colour]), round or stretched by "aspect" (shape width over colour width, axes on the features), its size solved for the Gini), "gini", "travel_time"} and optionally "interaction".
 `realize` turns each cell into a session with `factors.realize` and writes `scripts/design/realized/<code>.json`, which the design module of that experiment reads (`design/tabled.py`), so that
 `build_experiment.py <code>` is fast and deterministic: realising a cell takes minutes (simulation), building a session does not.
 
@@ -59,7 +59,10 @@ def tile_overrides():
 def realize_cell(cell, session="FOR_S1", draws=DRAWS, duration=120.0, **overrides):
     """The realised session of one cell (at `duration` seconds), or an `inaccessible` record naming why each draw failed. A cell may fix the nuisance of an additive map: `corner` ([shape, colour], each 0 or 1) and `aspect` (shape width over colour width), else they are drawn, and limit the centre of any other map to `center` ([lowest, highest] of both coordinates, or [[shape lowest, highest], [colour lowest, highest]], default [0, 1]) and a non-separable map's tilt to `angle` ([lowest, highest] degrees, default [15, 75]); `world_candidates` sets how many worlds are searched."""
     overrides = {**tile_overrides(), **overrides, "session_duration": float(duration)}
-    name, cid, gini = cell["class"], int(cell["id"]), float(cell["gini"])
+    name, cid = cell["class"], int(cell["id"])
+    if name == "cx2":
+        return _realize_cx2(cell, session, duration, overrides)
+    gini = float(cell["gini"])
     interaction = cell["interaction"] if "interaction" in cell else value_maps.default_interaction(name, gini)
     failed = []
     for draw in range(draws):
@@ -75,6 +78,24 @@ def realize_cell(cell, session="FOR_S1", draws=DRAWS, duration=120.0, **override
                 "peak": peak, "feedback_max": min(factors.FRUIT_CAP, math.ceil(peak)), "duration": float(duration), "world_seed": world_seed, "achieved": r["achieved"], "within_tolerance": r["within_tolerance"],
                 "calibrator": CALIBRATOR}
     return {"id": cid, "status": "inaccessible", "knobs": {k: cell[k] for k in cell if k != "id"}, "failed_draws": failed, "duration": float(duration), "calibrator": CALIBRATOR}
+
+
+def _realize_cx2(cell, session, duration, overrides):
+    """A cell of class "cx2" (`value_maps.cx2`: "map" is easy, medium or hard; no nuisance to draw and no Gini or interaction asked: they are measured and recorded in the knobs as `gini` and `interaction`).
+    The best bush is worth `factors.PEAK`, the reward noise the session's own."""
+    cid = int(cell["id"])
+    std = float(world.load_session(session, **overrides).reward_std)
+    try:
+        r = factors.realize(session, None, None, None, float(cell["travel_time"]), valuemap=(value_maps.diagonal("diag_" + cell["map"], peak=factors.PEAK, std=std) if cell.get("family") == "diagonal" else value_maps.cx2(cell["map"], peak=factors.PEAK, std=std)), **overrides)
+    except ValueError as e:
+        return {"id": cid, "status": "inaccessible", "knobs": {k: cell[k] for k in cell if k != "id"}, "failed_draws": [{"draw": 0, "error": str(e)[:220]}], "duration": float(duration), "calibrator": CALIBRATOR}
+    valuemap, settings = r["map"], r["settings"]
+    d = valuemap.descriptors()
+    peak = d["max"]
+    world_seed = int(cell.get("world_seed", FIRST_WORLD_SEED + 100 * cid))
+    return {"id": cid, "status": "ok", "knobs": {**{k: cell[k] for k in cell if k != "id"}, "gini": round(d["gini"], 4), "interaction": round(d["interaction"], 4)}, "interaction": d["interaction"], "draw": 0, "failed_draws": [],
+            "map": valuemap.to_dict(), "settings": settings, "peak": peak, "feedback_max": min(factors.FRUIT_CAP, math.ceil(peak)), "duration": float(duration), "world_seed": world_seed,
+            "achieved": r["achieved"], "within_tolerance": r["within_tolerance"], "calibrator": CALIBRATOR}
 
 
 def _work(args):

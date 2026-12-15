@@ -1,0 +1,451 @@
+{
+ "code": "CX2",
+ "session": "FOR_S1",
+ "duration": 300.0,
+ "cells": [
+  {
+   "id": 1,
+   "status": "ok",
+   "knobs": {
+    "class": "cx2",
+    "family": "diagonal",
+    "map": "easy",
+    "travel_time": 4.0,
+    "world_seed": 9401,
+    "gini": 0.2314,
+    "interaction": 0.0264
+   },
+   "interaction": 0.026439054629524984,
+   "draw": 0,
+   "failed_draws": [],
+   "map": {
+    "bumps": [
+     {
+      "center_shape": 0.3287953493418878,
+      "center_color": 0.5,
+      "width": 0.27005367038939176,
+      "width_color": 0.0,
+      "angle": 0.0,
+      "height": 2.875439923,
+      "tilt": 0.0,
+      "flat": true
+     },
+     {
+      "center_shape": 0.5,
+      "center_color": 0.801762643797865,
+      "width": 0.27880867098683404,
+      "width_color": 0.0,
+      "angle": 90.0,
+      "height": 3.092297292,
+      "tilt": 0.0,
+      "flat": true
+     },
+     {
+      "center_shape": 0.7009071924463031,
+      "center_color": 0.5497166704892238,
+      "width": 0.17812705900192327,
+      "width_color": 0.13931437214326134,
+      "angle": -45.0,
+      "height": 1.749379933,
+      "tilt": 0.23360054755607185,
+      "flat": false
+     }
+    ],
+    "noise": {
+     "type": "flat",
+     "sd": 0.6
+    },
+    "equaliser": {
+     "type": "gain",
+     "value": 1.0
+    }
+   },
+   "settings": {
+    "tile_radius": 42.146569650842686,
+    "tile_placement": "balanced",
+    "tile_sum_tol": 1.0
+   },
+   "peak": 5.999720623066727,
+   "feedback_max": 6,
+   "duration": 300.0,
+   "world_seed": 9401,
+   "achieved": {
+    "factors": {
+     "travel_time": [
+      4.0,
+      0.0
+     ],
+     "travel_time_nearest_bush": [
+      4.34480378548083,
+      0.0014673492668768327
+     ],
+     "travel_time_centres": [
+      6.488888888888889,
+      0.0
+     ],
+     "contrast": [
+      0.009087952776378175,
+      0.00019000128236276706
+     ],
+     "neighbour_difference": [
+      0.010342416124717167,
+      0.00023769567466386203
+     ],
+     "diversity": [
+      1.5030677881738743,
+      0.0003655598689308552
+     ],
+     "mean_bush_value": [
+      3.6180224796670175,
+      0.0002398971117915089
+     ],
+     "bush_gini": [
+      0.22945282345201234,
+      6.2308199702809e-05
+     ],
+     "max_bush_value": [
+      5.995252846351813,
+      0.0005575558197853492
+     ],
+     "noise_sd": [
+      0.6672244708646362,
+      0.0007727454978593828
+     ],
+     "max_fruit": [
+      7.9,
+      0.04803844614152613
+     ],
+     "share_fruit_over_cap": [
+      0.0,
+      0.0
+     ],
+     "n_tiles": [
+      59.325,
+      0.153537350337688
+     ],
+     "n_bushes": [
+      889.875,
+      2.3030602550653203
+     ],
+     "walk_visits": [
+      75.0,
+      0.0
+     ]
+    },
+    "points": {
+     "nearest": [
+      3336.325,
+      6.433325445059598
+     ],
+     "oracle": [
+      3740.375,
+      9.622468864656412
+     ],
+     "learner": [
+      3586.0,
+      6.652838222161757
+     ]
+    }
+   },
+   "within_tolerance": true,
+   "calibrator": 3,
+   "seconds": 58
+  },
+  {
+   "id": 2,
+   "status": "ok",
+   "knobs": {
+    "class": "cx2",
+    "family": "diagonal",
+    "map": "medium",
+    "travel_time": 4.0,
+    "world_seed": 9402,
+    "gini": 0.2735,
+    "interaction": 0.4072
+   },
+   "interaction": 0.40723831700449764,
+   "draw": 0,
+   "failed_draws": [],
+   "map": {
+    "bumps": [
+     {
+      "center_shape": 0.40238861029494,
+      "center_color": 0.5,
+      "width": 0.17394634483007232,
+      "width_color": 0.0,
+      "angle": 0.0,
+      "height": 0.391166321,
+      "tilt": 0.0,
+      "flat": true
+     },
+     {
+      "center_shape": 0.5,
+      "center_color": 0.18973627832799944,
+      "width": 0.25377380467659105,
+      "width_color": 0.0,
+      "angle": 90.0,
+      "height": 4.287796336,
+      "tilt": 0.0,
+      "flat": true
+     },
+     {
+      "center_shape": 0.691048398026856,
+      "center_color": 0.6647876590047808,
+      "width": 0.4100547212335707,
+      "width_color": 0.13581692434931603,
+      "angle": 45.0,
+      "height": 5.137983433,
+      "tilt": 0.3722996867185018,
+      "flat": false
+     }
+    ],
+    "noise": {
+     "type": "flat",
+     "sd": 0.6
+    },
+    "equaliser": {
+     "type": "gain",
+     "value": 1.0
+    }
+   },
+   "settings": {
+    "tile_radius": 42.146569650842686,
+    "tile_placement": "balanced",
+    "tile_sum_tol": 1.0
+   },
+   "peak": 5.999074021949809,
+   "feedback_max": 6,
+   "duration": 300.0,
+   "world_seed": 9402,
+   "achieved": {
+    "factors": {
+     "travel_time": [
+      4.0,
+      0.0
+     ],
+     "travel_time_nearest_bush": [
+      4.34480378548083,
+      0.0014673492668768327
+     ],
+     "travel_time_centres": [
+      6.488888888888889,
+      0.0
+     ],
+     "contrast": [
+      0.0045030900641786515,
+      0.00016198199474100046
+     ],
+     "neighbour_difference": [
+      0.005270091546163777,
+      0.00020138838884282745
+     ],
+     "diversity": [
+      1.7680097400451147,
+      0.0005000244663793733
+     ],
+     "mean_bush_value": [
+      3.5166379473263065,
+      0.0005006191675634281
+     ],
+     "bush_gini": [
+      0.2714631333774317,
+      9.488473647427576e-05
+     ],
+     "max_bush_value": [
+      5.992380873846498,
+      0.0008830899914858677
+     ],
+     "noise_sd": [
+      0.6671596965275773,
+      0.0008764118622624999
+     ],
+     "max_fruit": [
+      7.9,
+      0.04803844614152613
+     ],
+     "share_fruit_over_cap": [
+      0.0,
+      0.0
+     ],
+     "n_tiles": [
+      59.325,
+      0.153537350337688
+     ],
+     "n_bushes": [
+      889.875,
+      2.3030602550653203
+     ],
+     "walk_visits": [
+      75.0,
+      0.0
+     ]
+    },
+    "points": {
+     "nearest": [
+      3236.625,
+      6.490297245375849
+     ],
+     "oracle": [
+      3889.65,
+      6.23807066656235
+     ],
+     "learner": [
+      3492.325,
+      9.341140564796254
+     ]
+    }
+   },
+   "within_tolerance": true,
+   "calibrator": 3,
+   "seconds": 58
+  },
+  {
+   "id": 3,
+   "status": "ok",
+   "knobs": {
+    "class": "cx2",
+    "family": "diagonal",
+    "map": "hard",
+    "travel_time": 4.0,
+    "world_seed": 9403,
+    "gini": 0.2104,
+    "interaction": 0.5517
+   },
+   "interaction": 0.5517336902499399,
+   "draw": 0,
+   "failed_draws": [],
+   "map": {
+    "bumps": [
+     {
+      "center_shape": 0.22760095985203277,
+      "center_color": 0.5,
+      "width": 0.2610809158552847,
+      "width_color": 0.0,
+      "angle": 0.0,
+      "height": 2.341609672,
+      "tilt": 0.0,
+      "flat": true
+     },
+     {
+      "center_shape": 0.5,
+      "center_color": 0.7832325028542144,
+      "width": 0.21078555210757466,
+      "width_color": 0.0,
+      "angle": 90.0,
+      "height": 2.092901309,
+      "tilt": 0.0,
+      "flat": true
+     },
+     {
+      "center_shape": 0.6867203717717527,
+      "center_color": 0.39085155578206615,
+      "width": 0.4205532060847522,
+      "width_color": 0.13459811666076738,
+      "angle": 45.0,
+      "height": 4.273820333,
+      "tilt": -0.47259971928161093,
+      "flat": false
+     }
+    ],
+    "noise": {
+     "type": "flat",
+     "sd": 0.6
+    },
+    "equaliser": {
+     "type": "gain",
+     "value": 1.0
+    }
+   },
+   "settings": {
+    "tile_radius": 42.146569650842686,
+    "tile_placement": "balanced",
+    "tile_sum_tol": 1.0
+   },
+   "peak": 5.999999999768953,
+   "feedback_max": 6,
+   "duration": 300.0,
+   "world_seed": 9403,
+   "achieved": {
+    "factors": {
+     "travel_time": [
+      4.0,
+      0.0
+     ],
+     "travel_time_nearest_bush": [
+      4.34480378548083,
+      0.0014673492668768327
+     ],
+     "travel_time_centres": [
+      6.488888888888889,
+      0.0
+     ],
+     "contrast": [
+      0.010354992748624066,
+      0.000267906662634074
+     ],
+     "neighbour_difference": [
+      0.012080000525171025,
+      0.00033554180208066113
+     ],
+     "diversity": [
+      1.2903215221628552,
+      0.0004575612599549341
+     ],
+     "mean_bush_value": [
+      3.3299062500453807,
+      0.0004005948880727969
+     ],
+     "bush_gini": [
+      0.2073910132745075,
+      8.31408554018259e-05
+     ],
+     "max_bush_value": [
+      5.9893421177520505,
+      0.0015001922136977164
+     ],
+     "noise_sd": [
+      0.6680869074849604,
+      0.0007761547820671455
+     ],
+     "max_fruit": [
+      7.625,
+      0.07752170911825529
+     ],
+     "share_fruit_over_cap": [
+      0.0,
+      0.0
+     ],
+     "n_tiles": [
+      59.325,
+      0.153537350337688
+     ],
+     "n_bushes": [
+      889.875,
+      2.3030602550653203
+     ],
+     "walk_visits": [
+      75.0,
+      0.0
+     ]
+    },
+    "points": {
+     "nearest": [
+      3074.65,
+      4.0248506900161
+     ],
+     "oracle": [
+      3418.825,
+      8.781455365332864
+     ],
+     "learner": [
+      3089.375,
+      6.326550433262615
+     ]
+    }
+   },
+   "within_tolerance": true,
+   "calibrator": 3,
+   "seconds": 57
+  }
+ ]
+}

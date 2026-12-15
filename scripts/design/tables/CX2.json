@@ -1,0 +1,11 @@
+{
+ "code": "CX2",
+ "session": "FOR_S1",
+ "duration": 300,
+ "note": "The feature-learning study's three maps (docs/CX2_SENSITIVITY_SPEC.md, docs/DECISIONS.md 'The CX2 maps and the test battery'): easy (an off-centre plus, shape twice colour), medium (an equal plus with a hole at its crossing), hard (two opposite interior bumps, tall narrow and short wide). Class 'cx2' cells name their map (value_maps.cx2); the best bush is worth 6 in every session, the Gini and the interaction are measured, not matched.",
+ "cells": [
+  {"id": 1, "class": "cx2", "family": "diagonal", "map": "easy", "travel_time": 4.0, "world_seed": 9401},
+  {"id": 2, "class": "cx2", "family": "diagonal", "map": "medium", "travel_time": 4.0, "world_seed": 9402},
+  {"id": 3, "class": "cx2", "family": "diagonal", "map": "hard", "travel_time": 4.0, "world_seed": 9403}
+ ]
+}

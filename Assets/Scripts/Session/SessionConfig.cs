@@ -41,6 +41,10 @@ public class SessionConfig : ScriptableObject
     [FormerlySerializedAs("rankingLeavings")] [SerializeField] private int[] selectionLeavings = new int[0];
     [Tooltip("Selection sets played in one selection.")]
     [FormerlySerializedAs("rankingSets")] [SerializeField] private int selectionSets = 1;
+    [Tooltip("Sets of each break as a comma list, break 1 first, when the breaks differ (the tutorial: \"1,16,17\" = a grid, then the pairs, then both). Empty = every break plays selectionSets sets; a break past the list plays the last entry. (A string, not an array: Unity's array form is unreadable to the Python tools.)")]
+    [SerializeField] private string selectionBreakSets = "";
+    [Tooltip("Most points a break's choices can pay together (10 a correct pick, 16 choices, 150 = the first 15 correct count). 0 = no cap.")]
+    [SerializeField] private float selectionChoiceMax = 0f;
     [Tooltip("Seconds of the countdown of one selection set (the main clock is frozen meanwhile).")]
     [FormerlySerializedAs("rankingSeconds")] [SerializeField] private float selectionSeconds = 20f;
     [Tooltip("A final selection when the session clock reaches 0, just before the end screen (the session ends when it is over). With the selection's scheduled or leaving-based ones, so it is the next number; its own seconds are selectionSeconds unless selectionUntimedBreaks covers it.")]
@@ -181,6 +185,44 @@ public class SessionConfig : ScriptableObject
     [SerializeField] private float selectionMissedSeconds = 30f;
     [Tooltip("Seconds to fade to black before the minigame and back after it, and to hold the last pick on screen.")]
     [SerializeField] private float selectionBlackSeconds = 0.5f;
+
+    [Header("Choice block (the pair picker: a pool set of kind \"choice\" holds two bushes, the participant clicks the one worth more)")]
+    [Tooltip("Seconds a choice allows; none made in time is a miss (timed_out 1, no points).")]
+    [SerializeField] private float selectionChoiceSeconds = 7f;
+    [Tooltip("Points a correct choice pays (the bush chosen is the worth more of the two).")]
+    [SerializeField] private float selectionChoicePoints = 10f;
+    [Tooltip("The banner of a choice block ([Key] makes a key chip). Empty = the banner of the grid selections.")]
+    [SerializeField] private string selectionChoiceText = "Which bush is worth more?";
+    [Tooltip("Units ahead of the camera the two bushes of a choice stand (the pool writer, scripts/selection.py, reads it; the camera stands at the vantage the pool names, a tile's centre set back by half of this).")]
+    [SerializeField] private float selectionChoiceDistance = 11f;
+    [Tooltip("Units between the two bushes of a choice (the pool writer reads it).")]
+    [SerializeField] private float selectionChoiceSpacing = 9f;
+    [Tooltip("Height (units) of the choice camera above the ground at the vantage: the player's eye height, so the bushes are seen as they are when harvesting.")]
+    [SerializeField] private float selectionChoiceCameraHeight = 5.1f;
+    [Tooltip("Degrees the choice camera looks down (0 = level).")]
+    [SerializeField] private float selectionChoiceCameraPitch = 6f;
+    [Tooltip("Vertical field of view (degrees) of the choice camera; the player's camera has 75.")]
+    [SerializeField] private float selectionChoiceCameraFov = 75f;
+    [Tooltip("Seconds of bare ground between two choices (no fade: the ground and light stay).")]
+    [SerializeField] private float selectionChoiceGapSeconds = 0.3f;
+    [Tooltip("Seconds the chosen bush stays marked before the next pair.")]
+    [SerializeField] private float selectionChoiceHoldSeconds = 0.35f;
+    [Tooltip("The controls reminder shown while a choice block runs (the same 'Key: action' format), instead of controlsReminderSelection: there is no Enter.")]
+    [SerializeField] private string controlsReminderChoice = "Mouse / Arrows: move cursor. Space / Click: choose";
+
+    [Header("Rank block (a pool set of kind \"rank\" holds four bushes in a row, ranked best to worst; docs/RANK_PROBES_PLAN.md)")]
+    [Tooltip("Seconds a rank set allows (a placeholder until the pilots); none confirmed in time is a miss (timed_out 1, no points).")]
+    [SerializeField] private float selectionRankSeconds = 25f;
+    [Tooltip("Points each correctly ordered pair of the four pays (6 pairs a set; a placeholder until the pay structure is decided). The break's choices and ranks together pay at most selectionChoiceMax.")]
+    [SerializeField] private float selectionRankPoints = 4f;
+    [Tooltip("Units between neighbouring bushes of a rank set (the pool writer, scripts/selection.py, reads it).")]
+    [SerializeField] private float selectionRankSpacing = 6.5f;
+    [Tooltip("Units ahead of the camera the four bushes of a rank set stand (the pool writer reads it).")]
+    [SerializeField] private float selectionRankDistance = 12f;
+    [Tooltip("The banner of a rank block ([Key] makes a key chip).")]
+    [SerializeField] private string selectionRankText = "Rank these four bushes from best (1) to worst (4)";
+    [Tooltip("What marks a ranked bush: \"ring+number\" (a ring on the ground and its rank floating above the crown), \"number\" or \"ring\".")]
+    [SerializeField] private string selectionRankMarker = "number";
 
     [Header("Instructions")]
     [Tooltip("File in StreamingAssets shown before this session. '{part}' and '{total}' are replaced by this session's number and the count of sessions.")]
@@ -510,6 +552,18 @@ public class SessionConfig : ScriptableObject
     public int SelectionEvery => selectionEvery;
     public int[] SelectionLeavings => selectionLeavings ?? new int[0];
     public int SelectionSets => selectionSets;
+    public int SetsInBreak(int breakNumber)
+    {
+        if (string.IsNullOrWhiteSpace(selectionBreakSets))
+        {
+            return selectionSets;
+        }
+
+        string[] parts = selectionBreakSets.Split(',');
+        return int.TryParse(parts[Mathf.Clamp(breakNumber - 1, 0, parts.Length - 1)].Trim(), out int n) ? n : selectionSets;
+    }
+
+    public float SelectionChoiceMax => selectionChoiceMax;
     public float SelectionSeconds => selectionSeconds;
     public int SelectionUntimedBreaks => selectionUntimedBreaks;
     public bool SelectionFinal => selectionFinal;
@@ -579,6 +633,23 @@ public class SessionConfig : ScriptableObject
     public float SelectionPickScale => selectionPickScale;
     public float SelectionMissedSeconds => selectionMissedSeconds;
     public float SelectionBlackSeconds => selectionBlackSeconds;
+    public float SelectionChoiceSeconds => selectionChoiceSeconds;
+    public float SelectionChoicePoints => selectionChoicePoints;
+    public string SelectionChoiceText => selectionChoiceText;
+    public float SelectionChoiceDistance => selectionChoiceDistance;
+    public float SelectionChoiceSpacing => selectionChoiceSpacing;
+    public float SelectionChoiceCameraHeight => selectionChoiceCameraHeight;
+    public float SelectionChoiceCameraPitch => selectionChoiceCameraPitch;
+    public float SelectionChoiceCameraFov => selectionChoiceCameraFov;
+    public float SelectionChoiceGapSeconds => selectionChoiceGapSeconds;
+    public float SelectionChoiceHoldSeconds => selectionChoiceHoldSeconds;
+    public string ControlsReminderChoice => controlsReminderChoice;
+    public float SelectionRankSeconds => selectionRankSeconds;
+    public float SelectionRankPoints => selectionRankPoints;
+    public float SelectionRankSpacing => selectionRankSpacing;
+    public float SelectionRankDistance => selectionRankDistance;
+    public string SelectionRankText => selectionRankText;
+    public string SelectionRankMarker => selectionRankMarker;
     public string HintsFile => hintsFile;
     public string SessionLabel => sessionLabel;
     public string ScoreCaptionForaging => scoreCaptionForaging;

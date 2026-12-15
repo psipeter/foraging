@@ -28,7 +28,8 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "results" / "session_benchmarks.json"
 PHASE = ROOT / "results" / "tutorial_benchmarks.json"
 STREAMING = ROOT / "Assets" / "StreamingAssets" / "Experiments"
-SESSIONS = [f"TUT_{g}2" for g in "SM"] + [f"{code}_{g}{n}" for code in ("PCX", "PSC") for g in "SM" for n in (1, 2, 3)]
+SESSIONS = [f"TUT_{g}2" for g in "SM"] + [f"{code}_{g}{n}" for code in ("CX2", "PSC") for g in "SM" for n in (1, 2, 3)]
+SESSIONS = [n for n in SESSIONS if not (n.startswith("CX2_M"))]          # CX2 has no transposed copies
 
 
 def seed_of(name):
@@ -58,20 +59,36 @@ def selection_points(name, draws=20000):
     `pickCount` bushes of each grid at random, scored as the game does (`selection.top_k_score`: 0 for the grid's expected random pick, the maximum for the best picks, floored at 0) averaged over `draws`
     draws. A scored selection is every set of the session's pool (`selectionScoreFinalOnly`, the tutorial's timed phase: only the last, the final selection)."""
     import glob
-    from selection import top_k_score
+    from selection import break_sets, top_k_score
     path = glob.glob(str(STREAMING / name.split("_")[0] / f"{name}_seed*.ranking.json"))[0]
     pool = json.loads(Path(path).read_text())
     k = int(pool.get("pickCount", 5))
     params = worldmod.load_session(name)
     scale = float(params.selection_top_k_points)
-    sets = pool["sets"][-1:] if params.selection_score_final_only else pool["sets"]
+    sets = pool["sets"]
+    per_break = break_sets(getattr(params, "selection_break_sets", None)) or [int(params.selection_sets)] * max(len(sets) // max(int(params.selection_sets), 1), 1)
+    chunks, at = [], 0
+    for n in per_break:                                                        # the sets of each break, in play order
+        chunks.append(sets[at:at + n])
+        at += n
+    if params.selection_score_final_only:                                      # the tutorial's timed phase: only the final break scores
+        chunks = chunks[-1:]
     rng = np.random.default_rng(0)
-    total = 0.0
-    for st in sets:
-        values = np.array([b["value"] for b in st["bushes"]])
-        picks = rng.random((draws, len(values))).argsort(axis=1)[:, :k]
-        total += float(np.mean([top_k_score(values[p], values, k, scale) for p in picks]))
-    return int(round(total)), int(round(scale * len(sets)))
+    total = perfect = 0.0
+    each, most = float(getattr(params, "selection_choice_points", 0.0) or 0.0), float(getattr(params, "selection_choice_max", 0.0) or 0.0)
+    for chunk in chunks:
+        choices = 0
+        for st in chunk:
+            values = np.array([b["value"] for b in st["bushes"]])
+            if st.get("kind") == "choice":                                     # a coin toss for a random pick; every pair right for a perfect one
+                choices += 1
+                continue
+            picks = rng.random((draws, len(values))).argsort(axis=1)[:, :k]
+            total += float(np.mean([top_k_score(values[p], values, k, scale) for p in picks]))
+            perfect += scale
+        total += min(0.5 * each * choices, most or float("inf"))               # (a break's choices pay at most selectionChoiceMax together)
+        perfect += min(each * choices, most or float("inf"))
+    return int(round(total)), int(round(perfect))
 
 
 def add_selection():
@@ -84,15 +101,21 @@ def add_selection():
     show()
 
 
-def run(workers):
+def run(workers, only=None):
+    """Run the sessions (all, or those whose name starts with a prefix of `only`) and merge them into the benchmarks file, keeping the other entries as they are."""
+    names = [n for n in SESSIONS if not only or any(n.startswith(o) for o in only)]
     with Pool(workers) as pool:
-        results = dict(pool.map(one, SESSIONS))
+        results = dict(pool.map(one, names))
     if PHASE.exists():
         for name, entry in json.loads(PHASE.read_text()).items():
-            results[name] = {**entry, "kind": "phase"}
+            if not only or name in names:
+                results[name] = {**entry, "kind": "phase"}
+    if only and OUT.exists():
+        results = {**json.loads(OUT.read_text()), **results}
     results = dict(sorted(results.items()))
     for name, entry in results.items():
-        entry["selection_random"], entry["selection_perfect"] = selection_points(name)
+        if not only or name in names:
+            entry["selection_random"], entry["selection_perfect"] = selection_points(name)
     OUT.write_text(json.dumps(results, indent=2) + "\n")
     print("wrote", OUT)
     show()
@@ -109,9 +132,10 @@ def show():
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("command", choices=["run", "show", "selection"])
+    ap.add_argument("--only", nargs="*", help="run only the sessions whose name starts with one of these (e.g. CX2); the others stay in the file")
     ap.add_argument("--workers", type=int, default=12)
     args = ap.parse_args()
-    {"run": lambda: run(args.workers), "show": show, "selection": add_selection}[args.command]()
+    {"run": lambda: run(args.workers, args.only), "show": show, "selection": add_selection}[args.command]()
 
 
 if __name__ == "__main__":

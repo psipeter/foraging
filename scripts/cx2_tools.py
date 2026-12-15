@@ -84,6 +84,10 @@ def clear_of(a, b, avoid, separation=MIN_SEPARATION):
     return np.minimum(straight, swapped).min(axis=1) >= separation
 
 
+WEIGHT_CHECK_K = 1.5                 # the weight error the pairs are chosen to expose (the middle of cx2_pool.SIZES["weights"])
+MIN_WEIGHT_SPLIT = 0.4               # least disagreement of the shape-heavy and colour-heavy beliefs, in map SDs: d' >= 1 at noise 0.25 (PI, 2026-12-10)
+
+
 def _pairs_weights(terms, n, rng, avoid=None):
     if terms.sd_f ** 2 + terms.sd_g ** 2 < 0.1 * terms.sd ** 2:
         raise NotApplicable("no main effects to weigh")
@@ -91,8 +95,9 @@ def _pairs_weights(terms, n, rng, avoid=None):
     far = np.hypot(*(a - b).T) >= 0.15
     a, b = a[far], b[far]
     df, dg, dh = terms.f(a) - terms.f(b), terms.g(a) - terms.g(b), terms.h(a) - terms.h(b)
-    small = 0.05 * terms.sd
-    ok = clear_of(a, b, avoid) & (df * dg < 0) & (abs(df) > small) & (abs(dg) > small) & (abs(df) / abs(dg) > 0.5) & (abs(df) / abs(dg) < 2.0) & (abs(dh) <= 0.25 * np.minimum(abs(df), abs(dg)))
+    shape_heavy, colour_heavy = (terms.rescaled(terms.combine(**{key: WEIGHT_CHECK_K})) for key in ("kf", "kg"))
+    split = abs((shape_heavy(a) - shape_heavy(b)) - (colour_heavy(a) - colour_heavy(b)))            # how far the two heavy beliefs disagree about the pair's value difference
+    ok = clear_of(a, b, avoid) & (df * dg < 0) & (split >= MIN_WEIGHT_SPLIT * terms.sd) & (abs(df) / abs(dg) > 0.5) & (abs(df) / abs(dg) < 2.0) & (abs(dh) <= 0.25 * np.minimum(abs(df), abs(dg)))
     idx = np.flatnonzero(ok)
     if len(idx) < n:
         raise NotApplicable("too few trade-off pairs in this map")

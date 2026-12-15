@@ -40,6 +40,19 @@ public static class SelectionSets
         }
     }
 
+    // A choice (a pool set of kind "choice": two bushes, one pick): correct when the bush picked is worth at least the other less `tie` (a pair that close is correct either way); no pick (a miss) is never correct.
+    // scripts/selection.py choice_correct is the same rule.
+    public static bool ChoiceCorrect(IReadOnlyList<int> picks, IReadOnlyList<int> setIds, IReadOnlyDictionary<int, float> values, float tie)
+    {
+        if (picks.Count != 1 || setIds.Count != 2)
+        {
+            return false;
+        }
+
+        int other = setIds[0] == picks[0] ? setIds[1] : setIds[0];
+        return values[picks[0]] >= values[other] - tie;
+    }
+
     // What a correct pair is worth, in units of the bonus: "pair_mean_value" the mean of its two true values, any other mode (the default "pair") one. (scripts/selection.py pair_weight.)
     public static float PairWeight(string mode, float valueA, float valueB)
     {

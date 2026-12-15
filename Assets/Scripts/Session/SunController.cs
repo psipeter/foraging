@@ -58,6 +58,25 @@ public class SunController : MonoBehaviour
         ClockRevealed = true;
     }
 
+    // True while the choice block shows the real world at midday (SelectionBreak.StartChoiceView): the sun stands at the solar noon of its path whatever the session's clock says, so every test's choices look alike; released
+    // when the break ends. The ambient is rebuilt at once on both changes (the screen is black meanwhile).
+    public bool NoonHeld
+    {
+        get => _noonHeld;
+        set
+        {
+            if (_noonHeld != value)
+            {
+                _noonHeld = value;
+                _lastEnvironmentTime = float.NegativeInfinity;
+                _lastEnvironmentElevation = float.NaN;
+                _lastPostExposure = float.NaN;
+            }
+        }
+    }
+
+    private bool _noonHeld;
+
     // True while the selection minigame (SelectionStage) lights its own scene: the sun, the ambient and the exposure are left alone, so every selection looks the same.
     public bool LightingHeld { get; private set; }
 
@@ -181,7 +200,7 @@ public class SunController : MonoBehaviour
         // The sun follows a real solar path from sunStartElevation in the morning to
         // sunEndElevation in the afternoon, mapped onto the session's length (a shorter session plays the same path faster).
         // freezeSun holds the sun still at solar noon.
-        bool frozen = sessionConfig != null && sessionConfig.FreezeSun;
+        bool frozen = (sessionConfig != null && sessionConfig.FreezeSun) || _noonHeld;
         float progress = frozen ? 0f : Mathf.Clamp01(sessionTime / Mathf.Max(SessionDuration, 0.0001f));
         SolveSun(progress, frozen, out float elevation, out float azimuth);
 

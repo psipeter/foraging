@@ -504,6 +504,15 @@ def test_two_sets_with_the_same_ids_are_separate_bushes():
     assert len(sets) == 2 and len(bushes.pos) == 3 and list(ids) == [0, SET_ID, SET_ID] and np.allclose(bushes.pos[2], [20.0, 27.0])
 
 
+def test_a_choice_set_is_not_a_bush_the_player_could_see():
+    log = break_log(spans=((1.7, 2.6), (3.2, 3.9)), set_end=2.8, end=3.9)
+    choice = _ev("rank_set", 3.0, **{"break": 1, "set": 1, "fruits": 10, "world_view": True, "bushes": [{"id": SET_ID + 1, "x": 0.5, "z": 11.0, "radius": 1.0, "shape": 0.5}, {"id": SET_ID + 2, "x": 9.5, "z": 11.0, "radius": 1.0, "shape": 0.5}]})
+    choice["payload"]["kind"] = "choice"                       # (_ev's own first argument is called kind)
+    log.events = sorted(log.events + [choice, _ev("rank_set_end", 3.5, **{"break": 1})], key=lambda e: e["t"])
+    bushes, sets, ids = replay.with_selection_bushes(log)
+    assert len(sets) == 1 and len(bushes.pos) == 2 and SET_ID + 1 not in list(ids)
+
+
 def test_a_set_interrupted_by_a_resume_stands_only_until_its_break_ends():
     # the first try of a set (the break is cut short by a reload and closed with an aborted end at 2.0) and the same set shown again later: the first try must not
     # stand until the second try's rank_set_end

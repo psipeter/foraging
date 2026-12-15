@@ -21,7 +21,7 @@ from pathlib import Path
 
 import numpy as np
 
-from world import REWARDS, load_session, stage_names, unity_world_path
+from world import REWARDS, generate_world, load_session, stage_names, unity_world_path
 
 TIE_TOLERANCE = 0.05        # a pair whose true values differ by less than this is a tie: it is not scored
 MIN_ASPECT = 4.0 / 3.0      # the narrowest window the arc must fit in (the camera's vertical field of view is fixed)
@@ -356,7 +356,8 @@ def arrange_slots(count, set_size, rng):
 
 GRID_N = 5
 NEW_FIELDS = ("selection_design", "selection_times", "selection_max_wait", "selection_picks", "selection_grid_spacing", "selection_grid_distance", "selection_stage_tilt", "selection_grid_preset",
-              "selection_top_k_points", "selection_paid", "selection_grid_plan", "selection_grid_nodes")      # fields an asset may not hold yet (world.py's loader would refuse them as overrides)
+              "selection_top_k_points", "selection_paid", "selection_grid_plan", "selection_grid_nodes", "selection_choice_distance", "selection_choice_spacing", "selection_break_sets", "selection_choice_max",
+              "selection_rank_seconds", "selection_rank_points", "selection_rank_spacing", "selection_rank_distance", "selection_rank_text", "selection_rank_marker")      # fields an asset may not hold yet (world.py's loader would refuse them as overrides)
 TOPK_PRESETS = ("even", "balanced", "diverse")
 
 
@@ -418,6 +419,12 @@ def top_k_hits(picked_ids, values_by_id, k=GRID_N):
     return sum(1 for i in picked_ids if i in values_by_id and values_by_id[i] >= boundary - TOP_K_TIE)
 
 
+def choice_correct(picked_value, other_value, tie=TIE_TOLERANCE):
+    """A choice (a pool set of kind "choice": two bushes, one pick): correct when the bush picked is worth at least the other less `tie` (a pair that close is correct either way); no pick (a miss: `picked_value`
+    None) is never correct. Mirrors SelectionSets.ChoiceCorrect (the game's rule); a correct choice pays `selectionChoicePoints`, a miss or a wrong one 0."""
+    return picked_value is not None and picked_value >= other_value - tie
+
+
 def paid_set_index(seed, count):
     """The selection (0-based) that pays when only one does (selectionPaid 'one'): drawn from the world seed. Mirrored by SelectionSets.PaidSetIndex."""
     return int((((int(seed) * 2654435761) % (1 << 64)) >> 8) % max(int(count), 1))
@@ -471,6 +478,118 @@ def dense_pool(params, seed, rng_fruit):
     return sidecar, params
 
 
+RANK_DISTANCE, RANK_SPACING = 12.0, 6.5          # SessionConfig.selectionRankDistance / selectionRankSpacing defaults: the four bushes of a rank set
+CHOICE_DISTANCE, CHOICE_SPACING = 11.0, 9.0        # SessionConfig.selectionChoiceDistance / selectionChoiceSpacing defaults: the two bushes of a choice stand this far ahead of the camera and this far apart
+
+
+def choice_vantage(params, seed, distance):
+    """The spot (x, z) of the real world where a choice's camera and two bushes stand (yaw 0: the camera looks along +z, the bushes `distance` ahead): the centre of the tile nearest the middle of the world, set back by half
+    the distance so that the pair stands about on the centre. A tile's plateau is flat and of one texture round its centre (a cluster of 15 bushes stands there in the real world and is not drawn in a choice: PI, 2026-12-10),
+    so both bushes, the camera and the ground between them are level and alike, and the same for every participant of the session."""
+    tiles = generate_world(params, seed).terrain.tiles
+    centres = np.array([tiles.centre(i, j) for i in (-1, 0, 1) for j in (-1, 0, 1)])
+    nearest = centres[np.argmin(np.hypot(centres[:, 0], centres[:, 1]))]
+    return float(nearest[0]), float(nearest[1] - distance / 2.0)
+
+
+def break_sets(value):
+    """`selectionBreakSets` of a session asset: a comma list of the sets of each break ("1,16,17"); nothing is []. (YAML would read a lone number as an int.)"""
+    return [int(k) for k in str(value).split(",") if k.strip()] if value not in (None, "") else []
+
+
+def battery_pool(params, seed, rng_fruit):
+    """The pool file of the CX2 battery (`selectionGridPlan` "items"; docs/PAIR_PICKER_PLAN.md): per test occasion of `cx2_items.build(<the session's map>)` one 9 x 9 grid set (the items' nodes, picked best
+    `selectionPicks`) followed by its 16 choice sets (two bushes, `kind` "choice", `pickCount` 1; the order of the 16 shuffled once, by the world seed and the occasion). Values are the session's own map at the game's scale
+    (the items' normalised values only fix which bush is worth more, `correctSlot`). Ids run on through the sets in play order; a grid's bushes stand on the usual lattice, a choice's two at x = -+spacing / 2, z = `selectionChoiceDistance`
+    (the camera at the origin looking along +z); `vantage` is where the camera and the two stand in the real world (`choice_vantage`), `vantageYaw` its turn. Returns (sidecar, params)."""
+    import cx2_items
+    map_name = json.loads(params.design_json)["knobs"].get("map")
+    value_of = lambda s, c: np.asarray(REWARDS[stage_names(params)[2]](params.reward_function, np.asarray(s, float), np.asarray(c, float)), dtype=float)
+    per_break = break_sets(getattr(params, "selection_break_sets", None))
+    family = json.loads(params.design_json)["knobs"].get("family")
+    if family == "diagonal":                                                    # the picked diagonal maps, probes of four bushes to rank (docs/RANK_PROBES_PLAN.md)
+        import cx2_rank_items
+        occasions, plan = cx2_rank_items.build_map(map_name), None
+    elif map_name in cx2_items.cx2_maps.MAPS:
+        occasions, plan = cx2_items.build(map_name), None
+    else:                                                                       # the tutorial: its breaks differ (a grid; the pairs; both), one occasion each
+        n_pairs = max(per_break) - 1
+        occasions = cx2_items.tutorial_occasions(value_of, occasions=len(per_break), pairs=n_pairs, seed=seed)
+        plan = [("grid" if k == 1 else "pairs" if k == n_pairs else "both") for k in per_break]
+    picks = int(getattr(params, "selection_picks", GRID_N) or GRID_N)
+    spacing, distance = float(getattr(params, "selection_grid_spacing", 7.0)), float(getattr(params, "selection_grid_distance", 18.0))
+    c_distance = float(getattr(params, "selection_choice_distance", CHOICE_DISTANCE))
+    c_spacing = float(getattr(params, "selection_choice_spacing", CHOICE_SPACING))
+    r_distance = float(getattr(params, "selection_rank_distance", RANK_DISTANCE))
+    r_spacing = float(getattr(params, "selection_rank_spacing", RANK_SPACING))
+    vantage = choice_vantage(params, seed, c_distance if family != "diagonal" else r_distance)
+    moisture = float(params.moisture_when_fixed)
+    pos, shape, color, radius, value, sets = [], [], [], [], [], []
+
+    def add(s, c, xz):
+        i = len(shape)
+        shape.append(float(s))
+        color.append(float(c))
+        radius.append(float(canopy_radius(params, s)))
+        value.append(float(value_of(s, c)))
+        pos.append(xz)
+        return i
+
+    for o_index, occ in enumerate(occasions):
+        part = plan[o_index] if plan else "both"
+        nodes = np.clip(np.asarray(occ["grid"]["nodes"], dtype=float), 0.0, 1.0)
+        n_nodes = int(np.sqrt(len(nodes)))
+        vals = value_of(nodes[:, 0], nodes[:, 1])
+        bushes = []
+        for slot in range(len(nodes)):
+            a, b = divmod(slot, n_nodes)
+            i = add(nodes[slot, 0], nodes[slot, 1], grid_slot_position(a, b, spacing, distance, False, False, n_nodes, n_nodes))
+            bushes.append({"id": i, "slot": slot, "bearing": 0.0, "shape": shape[i], "color": color[i], "moisture": moisture, "value": value[i]})
+        by_value = sorted(bushes, key=lambda x: -x["value"])
+        peak = int(np.argmax(vals))
+        step = float(nodes[n_nodes, 0] - nodes[0, 0])
+        grid_plan = {"peakIndex": [peak // n_nodes, peak % n_nodes], "spacing": step, "ratio": 1.0, "inside": int((vals >= 0.5 * vals.max()).sum()), "flipShape": False, "flipColor": False,
+                "best": top_k_values(vals, picks), "randomExpected": float(picks * vals.mean()), "source": "items", "occasion": occ["occasion"]}
+        if part in ("grid", "both"):
+            sets.append({"index": len(sets), "kind": "grid", "pickCount": picks, "start": [0.0, 0.0], "yaw": 0.0, "bushes": bushes, "trueOrder": [b["id"] for b in by_value], "minGap": None,
+                         "valueSpan": float(by_value[0]["value"] - by_value[-1]["value"]), "grid": grid_plan})
+        for k, probe in enumerate(occ.get("probes", [])):                       # a rank set: four bushes in a row at one distance, the slots shuffled once per probe (position carries no information)
+            slots = np.random.default_rng([int(seed), 916, int(occ["occasion"]), k]).permutation(4)
+            four = []
+            for slot, item in enumerate(slots):
+                i = add(probe["items"][int(item)][0], probe["items"][int(item)][1], np.array([(slot - 1.5) * r_spacing, r_distance]))
+                four.append({"id": i, "slot": slot, "bearing": 0.0, "shape": shape[i], "color": color[i], "moisture": moisture, "value": value[i]})
+            by_value = sorted(four, key=lambda x: -x["value"])
+            ids = {int(item): four[slot]["id"] for slot, item in enumerate(slots)}              # probe item index -> bush id
+            sets.append({"index": len(sets), "kind": "rank", "pickCount": 4, "start": [0.0, 0.0], "yaw": 0.0, "bushes": four, "trueOrder": [b["id"] for b in by_value], "minGap": None,
+                         "valueSpan": float(by_value[0]["value"] - by_value[-1]["value"]),
+                         "rank": {"probe": k, "probeKind": probe["kind"], "purpose": probe["purpose"], "roles": probe["roles"], "occasion": int(occ["occasion"]), "ties": [[ids[a], ids[b]] for a, b in probe["ties"]],
+                                  "contrasts": [{"better": ids[a], "worse": ids[b], "measure": m} for a, b, m in probe["contrasts"]]}})
+        order = np.random.default_rng([int(seed), 915, int(occ["occasion"])]).permutation(len(occ["pairs"])) if part in ("pairs", "both") and "pairs" in occ else []
+        for item in order:
+            p = occ["pairs"][int(item)]
+            left = add(p["left"][0], p["left"][1], np.array([-c_spacing / 2.0, c_distance]))
+            right = add(p["right"][0], p["right"][1], np.array([c_spacing / 2.0, c_distance]))
+            pair = [{"id": i, "slot": slot, "bearing": 0.0, "shape": shape[i], "color": color[i], "moisture": moisture, "value": value[i]} for slot, i in enumerate((left, right))]
+            correct = 0 if value[left] > value[right] else 1
+            by_value = sorted(pair, key=lambda x: -x["value"])
+            sets.append({"index": len(sets), "kind": "choice", "pickCount": 1, "start": [0.0, 0.0], "yaw": 0.0, "bushes": pair, "trueOrder": [b["id"] for b in by_value], "minGap": None,
+                         "valueSpan": float(abs(value[left] - value[right])), "choice": {"item": int(p["id"]), "pairKind": p["kind"], "correctSlot": correct, "occasion": int(occ["occasion"])}})
+    n = len(shape)
+    fruit_count = int(params.fruit_count)
+    value_a = np.asarray(value)
+    noise = rng_fruit.standard_normal((n, fruit_count)) * float(params.reward_std)
+    fruit_reward = np.maximum(0, np.rint(value_a[:, None] + noise)).astype(np.int32)
+    sidecar = {
+        "format": "ranking-pool", "design": "dense", "layout": "grid", "gridN": n_nodes, "gridShape": n_nodes, "gridColour": n_nodes, "gridPlan": "items", "pickCount": picks,
+        "preset": str(getattr(params, "selection_grid_preset", "") or "balanced"), "session": params.session_name, "seed": seed, "n": len(sets), "setSize": n_nodes * n_nodes, "arcSpan": 0.0,
+        "bushDistance": distance, "gridSpacing": spacing, "groundMoisture": moisture, "tieTolerance": TIE_TOLERANCE, "minGap": 0.0, "margins": None, "fruitCount": fruit_count,
+        "treePos": np.asarray(pos).reshape(-1).tolist(), "shape": shape, "color": color, "moisture": [moisture] * n, "canopyRadius": radius, "value": value, "fruitRewards": fruit_reward.reshape(-1).astype(int).tolist(),
+        "sets": sets, "vantage": [vantage[0], vantage[1]], "vantageYaw": 0.0, "battery": {"source": "cx2_items", "map": map_name, "occasions": len(occasions), "choices": len(occasions[0].get("pairs", ())), "ranks": len(occasions[0].get("probes", ())), "choiceDistance": c_distance, "choiceSpacing": c_spacing, "rankDistance": r_distance, "rankSpacing": r_spacing, "family": family},
+    }
+    return sidecar, params
+
+
 def generate_pool(name, pool_size=POOL_SIZE, steps=SEARCH_STEPS, **overrides):
     """The pool of the selection sets a session plays in place after its patch switches: `selectionPoolSets` sets of `selectionSetSize` bushes of the session's own
     reward function, chosen jointly, used in order by the game, on an arc of `selectionArcSpan` degrees at `selectionDistance`, the tie gap `selectionTieGap`.
@@ -489,6 +608,8 @@ def generate_pool(name, pool_size=POOL_SIZE, steps=SEARCH_STEPS, **overrides):
     seed = int(params.world_seed)
     rng_pool, rng_sets, rng_slots, rng_fruit = (np.random.default_rng(c) for c in np.random.SeedSequence([seed, 914]).spawn(4))
     if design == "dense":
+        if str(getattr(params, "selection_grid_plan", "") or "") == "items":
+            return battery_pool(params, seed, rng_fruit)
         return dense_pool(params, seed, rng_fruit)
     if design == "plus":
         pool, chosen, roles, plus_meta = plus_sets(params, set_count, set_size, gap, rng_sets)

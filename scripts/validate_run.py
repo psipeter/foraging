@@ -230,6 +230,18 @@ def _check_dense_sets(ctx, names):
     sets = int(ctx.pool_size or cfg.get("selectionPoolSets") or len(ctx.sets))
     paid_index = selection.paid_set_index(int(cfg.get("worldSeed") or 0), sets)
     pairs, points = [], []
+    cap = float(cfg.get("selectionChoiceMax") or 0.0)                          # a break's choices pay at most this together (SelectionBreak.FinishSet): summed in order, then capped
+    starts = sorted(int(_payload(e).get("pool_index", 0)) for e in _of(ctx, "rank_break_start"))
+    paid_so_far = {}
+
+    def capped(row, worth):
+        if cap <= 0.0:
+            return worth
+        brk = sum(1 for st in starts if st <= (row["pool_index"] or 0))
+        worth = min(worth, max(cap - paid_so_far.get(brk, 0.0), 0.0))
+        paid_so_far[brk] = paid_so_far.get(brk, 0.0) + worth
+        return worth
+
     for i, row in enumerate(ctx.sets):
         if not row["bushes"]:
             pairs.append(f"set {i}: no bushes")
@@ -237,6 +249,28 @@ def _check_dense_sets(ctx, names):
         bushes = row["bushes"]
         picked = [b for b in sorted((b for b in bushes if b.get("rank") is not None), key=lambda b: b["rank"])]
         by_id = {b["id"]: b["value"] for b in bushes}
+        if len(bushes) == 2:                                                   # a choice (the pair picker, docs/PAIR_PICKER_PLAN.md): one pick of two, correct when it is the one worth more; a miss has no pick
+            other = [b["value"] for b in bushes if not picked or b["id"] != picked[0]["id"]]
+            right = len(picked) == 1 and selection.choice_correct(picked[0]["value"], other[0], ctx.pool_tolerance)
+            if len(picked) > 1:
+                pairs.append(f"set {i}: a choice with {len(picked)} picks")
+            elif (row["correct_pairs"], row["total_pairs"]) != (int(right), 1):
+                pairs.append(f"set {i}: row {row['correct_pairs']}/{row['total_pairs']}, recomputed {int(right)}/1 (a choice)")
+            worth = capped(row, float(cfg.get("selectionChoicePoints") or 0.0) if right else 0.0)        # (a break's choices and ranks are capped together)
+            want = 0.0 if practice else worth
+            if row["points"] is not None and abs(row["points"] - want) > DENSE_POINTS_TOL:
+                points.append(f"set {i}: points {row['points']}, expected {want:g} (a choice, {'correct' if right else 'wrong or missed'}){' (practice: 0)' if practice else ''}")
+            continue
+        if len(bushes) == 4:                                                   # a rank set (docs/RANK_PROBES_PLAN.md): the four bushes ranked in order; each of the six pairs correct when both are ranked, the better first, selectionRankPoints a pair
+            rank_points = float(cfg.get("selectionRankPoints") or 0.0)
+            worth, correct, total = selection.selections_to_points([b["value"] for b in picked], list(by_id.values()), rank_points, "pair", ctx.pool_tolerance)
+            if (correct, total) != (row["correct_pairs"], row["total_pairs"]):
+                pairs.append(f"set {i}: row {row['correct_pairs']}/{row['total_pairs']}, recomputed {correct}/{total} (a rank set)")
+            worth = capped(row, worth)
+            want = 0.0 if practice else worth
+            if row["points"] is not None and abs(row["points"] - want) > DENSE_POINTS_TOL:
+                points.append(f"set {i}: points {row['points']}, expected {want:g} (a rank set, {correct} correct pairs){' (practice: 0)' if practice else ''}")
+            continue
         hits = selection.top_k_hits([b["id"] for b in picked], by_id, k)
         if (hits, k) != (row["correct_pairs"], row["total_pairs"]):
             pairs.append(f"set {i}: row {row['correct_pairs']}/{row['total_pairs']}, recomputed {hits}/{k}")

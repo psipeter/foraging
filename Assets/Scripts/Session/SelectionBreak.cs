@@ -31,6 +31,8 @@ public class SelectionBreak : MonoBehaviour
     private class PoolSet
     {
         public int index;
+        public string kind;                   // "grid" (also when absent: every older pool), "choice": two bushes, one click picks the one worth more (docs/PAIR_PICKER_PLAN.md), or "rank": four bushes in a row, ranked best to worst (docs/RANK_PROBES_PLAN.md)
+        public int pickCount;                 // picks that end the set; 0 = the pool's
         public PoolBush[] bushes;
     }
 
@@ -42,6 +44,8 @@ public class SelectionBreak : MonoBehaviour
         public int fruitCount;
         public string layout;                 // "grid": the dense design (a lattice of bushes, 81 in the fine plan, `pickCount` of them picked); else an arc
         public int pickCount;
+        public float[] vantage;               // x, z of the real-world spot of the choice block's camera (scripts/selection.py choice_vantage: a tile's centre); absent in an older pool
+        public float vantageYaw;
         public float[] treePos;
         public float[] canopyRadius;
         public PoolSet[] sets;
@@ -65,10 +69,19 @@ public class SelectionBreak : MonoBehaviour
     // The points the session's selection sets actually paid (0 in a practice session): the session row's ranking_points.
     public static float PaidPoints { get; private set; }
 
+    // True while a choice (the pair picker) is on the stage: the controls bar then lists the choice's keys.
+    public static bool ChoiceActive { get; private set; }
+
+    // The most the set just scored could pay, for the sealed "? / n" popup: the grid's top-k points, or a choice block's points for all its choices (the block's popup comes at its end).
+    public static float SealedMax { get; private set; }
+
     // The running set's countdown (seconds), for the clock under the main one.
     public float SecondsLeft { get; private set; }
 
     private bool Dense => _pool != null && _pool.layout == "grid";
+    private static bool IsChoice(PoolSet set) => set != null && (set.kind == "choice" || set.kind == "rank");          // a set seen in the real world from the vantage (a block of them shares one fade): a choice or a rank
+    private static bool IsRank(PoolSet set) => set != null && set.kind == "rank";
+    private Vector2 Vantage => _pool.vantage != null && _pool.vantage.Length >= 2 ? new Vector2(_pool.vantage[0], _pool.vantage[1]) : Vector2.zero;
     private bool Untimed => _breakNumber <= _config.SelectionUntimedBreaks;          // no time limit and no countdown (SessionConfig.selectionUntimedBreaks)
     private bool TimesMode => _config.SelectionTimes.Length > 0;
     private bool Minigame => _config.SelectionStyle == "minigame";
@@ -127,6 +140,16 @@ public class SelectionBreak : MonoBehaviour
     private readonly Dictionary<int, Tree> _setTrees = new Dictionary<int, Tree>();
     private int _setSize;
     private bool _checkOverdue;         // a resumed session: selections whose time is long past were skipped while the participant was away (see CatchUp)
+    private TextMeshProUGUI _bannerLabel;   // the banner's text: the grid's line, or the choice block's
+    private string _bannerGrid, _bannerChoice, _bannerRank;
+    private bool _rankSet;                  // ... and it is a rank (four bushes, picks in order, [Enter] confirms) rather than a choice
+    private bool _choiceSet;                // the running set is a choice (two bushes, a click commits, no Enter)
+    private bool _choiceBlockEnd;           // ... and it is the last choice of its block
+    private bool _prevSetChoice;            // the set before was a choice: the screen is still up between choices
+    private int _choiceNumber, _choiceTotal; // the running choice's place in its block ("3 / 16")
+    private float _breakWorth;             // what the running break's sets have paid so far
+    private float _choiceWorth;            // what the running break's choices have paid so far (capped by selectionChoiceMax)
+    private float _setLimit;                // seconds the running set allows (selectionSeconds, selectionChoiceSeconds for a choice)
     private bool _confirmed;                // the minigame: [Enter] was pressed with every pick made
     private float _confirmTime = -1f;
     private GameObject _confirmHint;        // the minigame's "Press [Enter] to confirm" line
@@ -194,7 +217,7 @@ public class SelectionBreak : MonoBehaviour
             {
                 selectionBreak._breakNumber = r.open_break - 1;                         // RunBreak numbers it again
                 selectionBreak._leavings = r.open_break_leaving;
-                if (r.open_break_sets_done < config.SelectionSets)
+                if (r.open_break_sets_done < config.SetsInBreak(r.open_break))
                 {
                     selectionBreak._rerunFrom = r.open_break_sets_done;
                     selectionBreak._due = true;
@@ -239,6 +262,7 @@ public class SelectionBreak : MonoBehaviour
         {
             if (SelectionStage.Showing && _sun != null)
             {
+                _sun.NoonHeld = false;
                 _sun.SetStageLighting(false, Color.clear);
             }
 
@@ -398,9 +422,9 @@ public class SelectionBreak : MonoBehaviour
             return 0f;                                    // (an untimed set has no countdown to use the time)
         }
 
-        float used = Mathf.Min(away, Mathf.Max(_config.SelectionSeconds - _setClock, 0f));
+        float used = Mathf.Min(away, Mathf.Max(_setLimit - _setClock, 0f));
         _setClock += used;
-        SecondsLeft = Mathf.Max(0f, _config.SelectionSeconds - _setClock);
+        SecondsLeft = Mathf.Max(0f, _setLimit - _setClock);
         return used;
     }
 
@@ -480,6 +504,8 @@ public class SelectionBreak : MonoBehaviour
         _sun.ClockHeld = true;
         _timer?.SetPaused(true);
         _breakNumber++;
+        _breakWorth = 0f;
+        _choiceWorth = 0f;
         bool again = _rerunFrom >= 0;                    // a break the data stopped inside, played again after a resume
         int firstSet = Mathf.Max(_rerunFrom, 0);
         _rerunFrom = -1;
@@ -489,7 +515,7 @@ public class SelectionBreak : MonoBehaviour
         _harvest.SetFruitSeconds(_config.SelectionFruitSeconds);
         if (_log != null)
         {
-            _log.LogEvent("rank_break_start", payload: Json.Obj(("break", _breakNumber), ("switches", _switches), ("tile", _tile), ("pool_index", _poolIndex), ("sets", _config.SelectionSets), ("leaving", _leavings), ("resumed", again)));
+            _log.LogEvent("rank_break_start", payload: Json.Obj(("break", _breakNumber), ("switches", _switches), ("tile", _tile), ("pool_index", _poolIndex), ("sets", _config.SetsInBreak(_breakNumber)), ("leaving", _leavings), ("resumed", again)));
         }
 
         if (Minigame)
@@ -509,10 +535,10 @@ public class SelectionBreak : MonoBehaviour
 
             yield return GrayFade(_real, 0f, 1f);                 // the world's bushes fade to grayscale over the gray-fade seconds, then the stage grows
 
-            for (int s = firstSet; s < _config.SelectionSets; s++)
+            for (int s = firstSet; s < _config.SetsInBreak(_breakNumber); s++)
             {
                 PoolSet set = _pool.sets[_poolIndex % _pool.sets.Length];
-                yield return RunSet(set, s, s == _config.SelectionSets - 1);
+                yield return RunSet(set, s, s == _config.SetsInBreak(_breakNumber) - 1);
                 _poolIndex++;
             }
 
@@ -546,6 +572,7 @@ public class SelectionBreak : MonoBehaviour
         OnBreakEnded?.Invoke();
 
         Active = false;
+        ChoiceActive = false;
         _sun.ClockHeld = false;
         if (_config.SelectionFinal && _sun.SessionTimeRemaining <= 0f)
         {
@@ -579,7 +606,8 @@ public class SelectionBreak : MonoBehaviour
         yield return _stage.FadeBlack(1f, black);
         _sun.SetStageLighting(true, _config.SelectionAmbient);
         _stage.Show(true);
-        for (int s = firstSet; s < _config.SelectionSets; s++)
+        _prevSetChoice = false;
+        for (int s = firstSet; s < _config.SetsInBreak(_breakNumber); s++)
         {
             PoolSet set = _pool.sets[_poolIndex % _pool.sets.Length];
             yield return RunStageSet(set, s);
@@ -587,6 +615,7 @@ public class SelectionBreak : MonoBehaviour
         }
 
         _stage.Show(false);
+        _sun.NoonHeld = false;
         _sun.SetStageLighting(false, Color.clear);
         _harvest.SetSuspended(false);
         _player.SetFrozen(false);
@@ -594,13 +623,50 @@ public class SelectionBreak : MonoBehaviour
         yield return _stage.FadeBlack(0f, black);
     }
 
+    // The choice block's view, under the black cover: the real world seen from the vantage (a camera at the player's eye height, the stage's cursor picks through it), the sun at the solar noon of its path (a
+    // moment of the real day, the same at every test), the world's bushes not drawn. The stage's own lighting gives way to the real sun. Undone at the end of the break (RunMinigame).
+    private void StartChoiceView()
+    {
+        Vector2 vantage = Vantage;
+        TerrainManager terrain = _treeGenerator.Terrain;
+        Vector3 position = new Vector3(vantage.x, terrain.SampleElevation(vantage.x, vantage.y) + _config.SelectionChoiceCameraHeight, vantage.y);
+        _sun.SetStageLighting(false, Color.clear);
+        _sun.NoonHeld = true;
+        _stage.ShowWorld(true, position, _pool.vantageYaw, _config.SelectionChoiceCameraPitch, _config.SelectionChoiceCameraFov, terrain.SampleElevation);
+    }
+
     // One set on the stage: the bushes are built under the black cover, the cover fades, the countdown runs until the picks are made or the seconds are used, the set is scored (hidden) and logged,
     // and the cover returns. The pool's lattice is centred on the stage's origin; the near row is at the bottom of the screen.
     private IEnumerator RunStageSet(PoolSet set, int indexInBreak)
     {
+        bool choice = IsChoice(set);
+        bool rank = IsRank(set);
+        _rankSet = rank;
+        bool blockStart = choice && !_prevSetChoice;
+        bool blockEnd = choice && !(indexInBreak + 1 < _config.SetsInBreak(_breakNumber) && IsChoice(_pool.sets[(_poolIndex + 1) % _pool.sets.Length]));
+        _choiceSet = choice;
+        ChoiceActive = choice && !rank;          // (a rank block has [Enter], so it keeps the selection's controls reminder)
+        _choiceBlockEnd = blockEnd;
         _setTrees.Clear();
         _setSize = set.bushes.Length;
-        _pickTarget = Dense ? Mathf.Clamp(_pool.pickCount > 0 ? _pool.pickCount : 5, 1, _setSize) : _setSize;
+        int perSet = set.pickCount > 0 ? set.pickCount : _pool.pickCount;
+        _pickTarget = Dense ? Mathf.Clamp(perSet > 0 ? perSet : 5, 1, _setSize) : _setSize;
+        _setLimit = rank ? _config.SelectionRankSeconds : choice ? _config.SelectionChoiceSeconds : _config.SelectionSeconds;
+        if (blockStart)
+        {
+            _choiceNumber = 0;
+            _choiceTotal = 0;
+            while (indexInBreak + _choiceTotal < _config.SetsInBreak(_breakNumber) && IsChoice(_pool.sets[(_poolIndex + _choiceTotal) % _pool.sets.Length]))
+            {
+                _choiceTotal++;
+            }
+        }
+
+        if (choice)
+        {
+            _choiceNumber++;
+        }
+
         float minX = float.MaxValue, maxX = float.MinValue, minZ = float.MaxValue, maxZ = float.MinValue;
         foreach (PoolBush b in set.bushes)
         {
@@ -611,14 +677,18 @@ public class SelectionBreak : MonoBehaviour
             maxZ = Mathf.Max(maxZ, z);
         }
 
-        Vector3 origin = SelectionStage.Origin;
+        // A choice stands in the real world at the vantage (selectionChoiceVantage, turned by its yaw), where the pool puts it relative to the camera (x to the right, z ahead): no centring on the set, the bushes on the
+        // terrain's own height there; a grid is centred on the stage's origin on the stage's ground.
+        Vector3 origin = choice ? new Vector3(Vantage.x, 0f, Vantage.y) : SelectionStage.Origin;
+        Quaternion turn = Quaternion.Euler(0f, _pool.vantageYaw, 0f);
         var created = new List<Tree>();
         var table = new List<string>();
         foreach (PoolBush b in set.bushes)
         {
-            float x = origin.x + _pool.treePos[2 * b.id] - (minX + maxX) / 2f, z = origin.z + _pool.treePos[2 * b.id + 1] - (minZ + maxZ) / 2f;
+            Vector3 relative = choice ? turn * new Vector3(_pool.treePos[2 * b.id], 0f, _pool.treePos[2 * b.id + 1]) : new Vector3(_pool.treePos[2 * b.id] - (minX + maxX) / 2f, 0f, _pool.treePos[2 * b.id + 1] - (minZ + maxZ) / 2f);
+            float x = origin.x + relative.x, z = origin.z + relative.z;
             var attributes = new TreeAttributes { shape = b.shape, color = b.color, moisture = b.moisture };
-            Tree tree = _treeGenerator.CreateTree(_world.TreeCount + b.id, x, z, attributes, new int[Mathf.Max(_pool.fruitCount, 1)], origin.y);
+            Tree tree = _treeGenerator.CreateTree(_world.TreeCount + b.id, x, z, attributes, new int[Mathf.Max(_pool.fruitCount, 1)], choice ? float.NaN : origin.y);
             if (tree == null)
             {
                 continue;
@@ -632,27 +702,61 @@ public class SelectionBreak : MonoBehaviour
             table.Add(Json.Obj(("id", _world.TreeCount + b.id), ("x", (double)at.x), ("z", (double)at.z), ("radius", (double)tree.CanopyRadius), ("shape", (double)b.shape), ("y", (double)at.y)));
         }
 
-        int ground = new System.Random(_config.WorldSeed * 31 + _breakNumber * 7 + indexInBreak).Next(Mathf.Max(_config.TileMoistureLevels, 2));        // the middle tile's ground level, seeded: the same for every participant of a session
-        if (_config.SelectionFitStage)
+        int ground = 0;
+        float sunPitch = 0f, sunHeading = 0f;
+        if (choice)
         {
-            _stage.FitToBushes(created);                    // the fine lattice is wider than the 5x5 the fixed radius and camera were set for
+            if (blockStart)
+            {
+                StartChoiceView();
+            }
+        }
+        else
+        {
+            ground = new System.Random(_config.WorldSeed * 31 + _breakNumber * 7 + indexInBreak).Next(Mathf.Max(_config.TileMoistureLevels, 2));        // the middle tile's ground level, seeded: the same for every participant of a session
+            var sunRng = new System.Random(_config.WorldSeed * 31 + _breakNumber * 7 + indexInBreak + 2);
+            sunPitch = Mathf.Lerp(_config.SelectionLightPitchRange.x, _config.SelectionLightPitchRange.y, (float)sunRng.NextDouble());
+            sunHeading = Mathf.Lerp(_config.SelectionLightHeadingRange.x, _config.SelectionLightHeadingRange.y, (float)sunRng.NextDouble());
+            if (_config.SelectionFitStage)
+            {
+                _stage.FitToBushes(created);                // the fine lattice is wider than the 5x5 the fixed radius and camera were set for
+            }
+
+            _stage.SetGround(ground, _config.WorldSeed * 31 + _breakNumber * 7 + indexInBreak + 1);
+            _stage.SetLight(sunPitch, sunHeading);              // drawn uniformly from the ranges, seeded: a different sun for each selection, always low enough for long shadows
         }
 
-        _stage.SetGround(ground, _config.WorldSeed * 31 + _breakNumber * 7 + indexInBreak + 1);
-        var sunRng = new System.Random(_config.WorldSeed * 31 + _breakNumber * 7 + indexInBreak + 2);
-        float sunPitch = Mathf.Lerp(_config.SelectionLightPitchRange.x, _config.SelectionLightPitchRange.y, (float)sunRng.NextDouble());
-        float sunHeading = Mathf.Lerp(_config.SelectionLightHeadingRange.x, _config.SelectionLightHeadingRange.y, (float)sunRng.NextDouble());
-        _stage.SetLight(sunPitch, sunHeading);                  // drawn uniformly from the ranges, seeded: a different sun for each selection, always low enough for long shadows
         _harvest.RefreshTrees();
         if (_log != null)
         {
-            _log.LogEvent("rank_set", payload: Json.Obj(("break", _breakNumber), ("set", set.index), ("fruits", Mathf.Max(_pool.fruitCount, 1)), ("bushes", new Json.Raw("[" + string.Join(",", table) + "]")),
-                ("stage", true), ("minigame", true), ("ground", ground), ("sun_pitch", sunPitch), ("sun_heading", sunHeading)));
+            if (choice)
+            {
+                _log.LogEvent("rank_set", payload: Json.Obj(("break", _breakNumber), ("set", set.index), ("fruits", Mathf.Max(_pool.fruitCount, 1)), ("bushes", new Json.Raw("[" + string.Join(",", table) + "]")),
+                    ("stage", true), ("minigame", true), ("kind", rank ? "rank" : "choice"), ("world_view", true), ("vantage_x", (double)origin.x), ("vantage_z", (double)origin.z), ("vantage_yaw", _pool.vantageYaw)));
+            }
+            else
+            {
+                _log.LogEvent("rank_set", payload: Json.Obj(("break", _breakNumber), ("set", set.index), ("fruits", Mathf.Max(_pool.fruitCount, 1)), ("bushes", new Json.Raw("[" + string.Join(",", table) + "]")),
+                    ("stage", true), ("minigame", true), ("ground", ground), ("sun_pitch", sunPitch), ("sun_heading", sunHeading), ("kind", "grid")));
+            }
         }
 
-        ShowHud();
+        if (!choice || blockStart)
+        {
+            ShowHud();
+        }
+        else
+        {
+            SecondsLeft = _setLimit;
+            UpdateCounter();
+        }
+
         yield return null;
-        yield return _stage.FadeBlack(0f, _config.SelectionBlackSeconds);
+        if (!choice || blockStart)
+        {
+            yield return _stage.FadeBlack(0f, _config.SelectionBlackSeconds);
+        }
+
         OnSetReady?.Invoke(indexInBreak);
         _picks.Clear();
         _pickTimes.Clear();
@@ -661,7 +765,7 @@ public class SelectionBreak : MonoBehaviour
         _setClock = 0f;
         float paused = 0f;
         bool timedOut = false;
-        SecondsLeft = _config.SelectionSeconds;
+        SecondsLeft = _setLimit;
         var ids = new List<string>();
         foreach (PoolBush b in set.bushes)
         {
@@ -677,7 +781,7 @@ public class SelectionBreak : MonoBehaviour
         _setLive = true;
         _confirmed = false;
         _confirmTime = -1f;
-        _stage.BeginPicking(created, _pickTarget);
+        _stage.BeginPicking(created, _pickTarget, choice && !rank, rank);
         while (!_confirmed)
         {
             yield return null;
@@ -688,8 +792,8 @@ public class SelectionBreak : MonoBehaviour
             }
 
             _setClock += Time.deltaTime;
-            SecondsLeft = Mathf.Max(0f, _config.SelectionSeconds - _setClock);
-            if (!Untimed && _setClock >= _config.SelectionSeconds)
+            SecondsLeft = Mathf.Max(0f, _setLimit - _setClock);
+            if (!Untimed && _setClock >= _setLimit)
             {
                 timedOut = true;
                 break;
@@ -699,9 +803,13 @@ public class SelectionBreak : MonoBehaviour
         _setLive = false;
         _stage.EndPicking();
         FinishSet(set, indexInBreak, timedOut, paused);
-        yield return new WaitForSecondsRealtime(_config.SelectionBlackSeconds);          // the last pick stays on screen a moment
-        FadeHud(0f);
-        yield return _stage.FadeBlack(1f, _config.SelectionBlackSeconds);
+        yield return new WaitForSecondsRealtime(choice ? _config.SelectionChoiceHoldSeconds : _config.SelectionBlackSeconds);          // the last pick stays on screen a moment
+        if (!choice || blockEnd)
+        {
+            FadeHud(0f);
+            yield return _stage.FadeBlack(1f, _config.SelectionBlackSeconds);
+        }
+
         foreach (Tree tree in created)
         {
             Destroy(tree.gameObject);
@@ -711,6 +819,12 @@ public class SelectionBreak : MonoBehaviour
         _setTrees.Clear();
         yield return null;
         _harvest.RefreshTrees();
+        if (choice && !blockEnd)
+        {
+            yield return new WaitForSecondsRealtime(_config.SelectionChoiceGapSeconds);          // bare ground between two choices: no fade, the ground and the light stay
+        }
+
+        _prevSetChoice = choice;
     }
 
     // [Space] on a picked bush takes the pick back (the later picks keep their order); [Enter] with every pick made ends the set.
@@ -737,7 +851,7 @@ public class SelectionBreak : MonoBehaviour
         {
             _confirmed = true;
             _confirmTime = _setClock;
-            if (_log != null)
+            if (_log != null && (!_choiceSet || _rankSet))        // (a choice has no confirm: the click was the pick)
             {
                 _log.LogEvent("rank_confirm", payload: Json.Obj(("set_time", _setClock), ("break", _breakNumber)));
             }
@@ -749,12 +863,12 @@ public class SelectionBreak : MonoBehaviour
     {
         if (_counterText != null)
         {
-            _counterText.text = $"{_picks.Count} / {_pickTarget}";
+            _counterText.text = _choiceSet ? $"{_choiceNumber} / {_choiceTotal}" : $"{_picks.Count} / {_pickTarget}";
         }
 
         if (_confirmHint != null)
         {
-            _confirmHint.SetActive(Minigame && _picks.Count == _pickTarget);
+            _confirmHint.SetActive(Minigame && (!_choiceSet || _rankSet) && _picks.Count == _pickTarget);
         }
     }
 
@@ -956,7 +1070,24 @@ public class SelectionBreak : MonoBehaviour
         float worth;
         float score = 0f;
         bool paid = true;
-        if (Dense)
+        if (_rankSet)
+        {
+            // a rank: the four bushes in the order picked; every pair of the six whose values differ by more than the tolerance is correct when both are ranked and the better one first (a set left unfinished at the time limit pays only the pairs ranked); selectionRankPoints a pair (scripts/selection.py selections_to_points is the same rule)
+            float tie = _pool.tieTolerance > 0f ? _pool.tieTolerance : 0.05f;
+            SelectionSets.ScorePairs(setIds, values, _picks, tie, "pair", out correct, out total, out float weight);
+            score = correct * _config.SelectionRankPoints;
+            worth = score;
+        }
+        else if (_choiceSet)
+        {
+            // a choice: one pick of two bushes, correct when it is the one worth more (ties within the pool's tolerance count either way; scripts/selection.py choice_correct); a miss (timed out) is no pick and pays nothing
+            float tie = _pool.tieTolerance > 0f ? _pool.tieTolerance : 0.05f;
+            correct = SelectionSets.ChoiceCorrect(_picks, setIds, values, tie) ? 1 : 0;
+            total = 1;
+            score = correct * _config.SelectionChoicePoints;
+            worth = score;
+        }
+        else if (Dense)
         {
             // the dense design: the best `pickCount` of the 25, scored 0 to selectionTopKPoints (scripts/selection.py top_k_score); every selection pays (selectionPaid "all"; "one" pays the one drawn from the world seed)
             var pickedValues = new List<float>();
@@ -978,6 +1109,17 @@ public class SelectionBreak : MonoBehaviour
             worth = weight * _config.SelectionBonusPerPair;
         }
 
+        if (_choiceSet)
+        {
+            if (_config.SelectionChoiceMax > 0f)
+            {
+                worth = Mathf.Min(worth, Mathf.Max(_config.SelectionChoiceMax - _choiceWorth, 0f));        // the break's choices pay at most selectionChoiceMax together
+            }
+
+            _choiceWorth += worth;
+        }
+
+        _breakWorth += worth;
         float points = _config.IsPractice ? 0f : worth;
         if (!_config.SelectionScoreFinalOnly)
         {
@@ -986,10 +1128,16 @@ public class SelectionBreak : MonoBehaviour
         }
         else if (_config.SelectionFinal && _sun.SessionTimeRemaining <= 0f)
         {
-            Points = worth;                                // the session's selection score is the final selection's alone (the earlier sets' own scores are logged as usual)
-            PaidPoints = points;
+            Points = _breakWorth;                          // the session's selection score is the final break's alone (the earlier sets' own scores are logged as usual)
+            PaidPoints = _config.IsPractice ? 0f : _breakWorth;
         }
-        OnSetScored?.Invoke();
+        if (!_choiceSet || _choiceBlockEnd)
+        {
+            float blockMax = _rankSet ? _config.SelectionRankPoints * 6f * _choiceTotal : _config.SelectionChoicePoints * _choiceTotal;
+            SealedMax = _choiceSet ? (_config.SelectionChoiceMax > 0f ? _config.SelectionChoiceMax : blockMax) : _config.SelectionTopKPoints;
+            OnSetScored?.Invoke();                         // a choice block seals one "+???" at its end, not one per choice
+        }
+
         if (_log == null)
         {
             return;
@@ -1016,7 +1164,7 @@ public class SelectionBreak : MonoBehaviour
                 index >= 0 ? _pickTimes[index] : -1f, tree != null ? tree.FruitCount - tree.FruitsRemaining : 0));
         }
 
-        float response = timedOut ? _config.SelectionSeconds : (Minigame ? _confirmTime : (_pickTimes.Count > 0 ? _pickTimes[_pickTimes.Count - 1] : 0f));
+        float response = timedOut ? _setLimit : (Minigame ? _confirmTime : (_pickTimes.Count > 0 ? _pickTimes[_pickTimes.Count - 1] : 0f));
         Vector3 p = _player.transform.position;
         _log.LogSet(SelectionSets.RowCells(_setCounter++, set.index, p.x, p.z, timedOut, response, _firstHarvestTime, points, paused, _setSize, correct, total, objects));
     }
@@ -1248,8 +1396,14 @@ public class SelectionBreak : MonoBehaviour
                 string bannerText = UiStyle.Chips(_config.SelectionText.Replace("{picks}", _pickTarget.ToString()));          // `{picks}`: the bushes to pick          // [Key] in the text is a key chip
                 TextMeshProUGUI banner = UiStyle.Label(_hud.transform, "Banner", bannerText, 32f, TextAlignmentOptions.Center, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), Color.white);
                 banner.font = UiStyle.BoldFont != null ? UiStyle.BoldFont : banner.font;
-                float bannerWidth = Mathf.Clamp(banner.GetPreferredValues(bannerText, 4000f, 0f).x + 100f, 560f, 1700f);          // the plate is as wide as its line
+                string choiceText = string.IsNullOrEmpty(_config.SelectionChoiceText) ? bannerText : UiStyle.Chips(_config.SelectionChoiceText);
+                string rankText = string.IsNullOrEmpty(_config.SelectionRankText) ? choiceText : UiStyle.Chips(_config.SelectionRankText);
+                float bannerWidth = Mathf.Clamp(Mathf.Max(banner.GetPreferredValues(bannerText, 4000f, 0f).x, banner.GetPreferredValues(choiceText, 4000f, 0f).x, banner.GetPreferredValues(rankText, 4000f, 0f).x) + 100f, 560f, 1700f);          // the plate is as wide as its longer line
                 UiStyle.HudPlate(banner, new Vector2(0f, -64f), new Vector2(bannerWidth, 64f), 32f, plate, "BannerPlate");
+                _bannerLabel = banner;
+                _bannerGrid = bannerText;
+                _bannerChoice = choiceText;
+                _bannerRank = rankText;
             }
 
             _counterText = Dense ? UiStyle.Label(_hud.transform, "Counter", "", 46f, TextAlignmentOptions.Center, new Vector2(1f, 1f), new Vector2(1f, 1f), Color.white) : null;
@@ -1270,7 +1424,12 @@ public class SelectionBreak : MonoBehaviour
             UiStyle.HudPlate(_clockText, new Vector2(64f + 110f, -(44f + 34f + 76f)), new Vector2(220f, 68f), 46f, plate, "CountdownPlate");
         }
 
-        SecondsLeft = _config.SelectionSeconds;
+        SecondsLeft = _setLimit > 0f ? _setLimit : _config.SelectionSeconds;
+        if (_bannerLabel != null)
+        {
+            _bannerLabel.text = _rankSet ? _bannerRank : _choiceSet ? _bannerChoice : _bannerGrid;
+        }
+
         UpdateCounter();
 
         bool timed = !Untimed;                              // the countdown and its plate are not shown in an untimed selection

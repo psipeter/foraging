@@ -103,15 +103,17 @@ PEAK = 6.0                      # the best bush of every session is worth this: 
                                 # range from 5 to 9; now the peak, and with it the meaning of the reward noise (0.5) and of the feedback scale, is the same in every session and the points differ with the difficulty
 
 
-def realize(session, gini, interaction, klass, travel_time, peak=PEAK, check_seeds=range(1000, 1040), max_peak=MAX_PEAK, corner=(1.0, 1.0), aspect=1.0, seed=0, center=(0.0, 1.0), at=(0.5, 0.5), angle=(15.0, 75.0), **overrides):
+def realize(session, gini, interaction, klass, travel_time, peak=PEAK, check_seeds=range(1000, 1040), max_peak=MAX_PEAK, corner=(1.0, 1.0), aspect=1.0, seed=0, center=(0.0, 1.0), at=(0.5, 0.5), angle=(15.0, 75.0), valuemap=None, **overrides):
     """A session from three knobs: the Gaussian with the stated sparsity (`gini`) and complexity (`klass`, `interaction`), whose height is `peak` (the best bush of the session; the Gini does not depend on it) at gain 1, and the tile layout with
     the stated `travel_time` (the pool of bushes placed at random: no diversity knob since 2026-11-18). Nothing is solved for the points: `check` measures what the registry agents earn on fresh worlds, for information (the benchmarks of the score bar
     are computed afterwards). Returns {"map": the ValueMap, "settings": the layout, "fields": the serialized SessionConfig fields of both, "achieved": `check` on `check_seeds`, "within_tolerance": True, "rounds": 0}. `overrides` are `load_session`
-    overrides (for example `session_duration`). Raises ValueError when the peak is over `max_peak` (the per-fruit cap), or when the Gaussian asked for does not exist (`calibrate_map`)."""
+    overrides (for example `session_duration`). Raises ValueError when the peak is over `max_peak` (the per-fruit cap), or when the Gaussian asked for does not exist (`calibrate_map`).
+    `valuemap`: a ready value map (a CX2 map, `value_maps.cx2`) used as it is, in place of the Gaussian searched for: `gini`, `interaction` and `klass` are then ignored (None), and the peak is the map's own."""
+    peak = valuemap.descriptors()["max"] if valuemap is not None else peak
     if max_peak is not None and peak > max_peak:
         raise ValueError(f"the best bush would be worth {peak:.1f} points, over the cap of {max_peak}")
     base = load_session(session, **overrides)
-    shape_map = value_maps.calibrate_map(gini, interaction, klass, scale=float(peak), std=float(base.reward_std), corner=corner, aspect=aspect, seed=seed, center=center, at=at, angle=angle)
+    shape_map = valuemap or value_maps.calibrate_map(gini, interaction, klass, scale=float(peak), std=float(base.reward_std), corner=corner, aspect=aspect, seed=seed, center=center, at=at, angle=angle)
     settings = {**calibrate(load_session(session, **overrides, **shape_map.compile()), travel_time), **PLACEMENT}
     achieved = check(session, shape_map, settings, check_seeds, agents=tuple(dict.fromkeys(("nearest", "oracle", "learner"))), **overrides)
     return {"map": shape_map, "settings": settings, "fields": {**shape_map.fields(), **fields(settings)}, "achieved": achieved, "within_tolerance": True, "rounds": 0}

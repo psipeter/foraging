@@ -105,15 +105,21 @@ public class InstructionsPanel : MonoBehaviour
     }
 
     private HintPill _collapsed;
-    private bool _controlsOpen, _autoShowing, _wasSelection;
+    private bool _controlsOpen, _autoShowing, _wasSelection, _wasChoice;
     private static bool _selectionBarDismissed;          // static: it outlives the scene reload between sessions (a participant who hid the selection bar keeps it hidden)
     private float _autoShowLeft;
 
     // The text of the full bar for the phase (foraging or selection), with the key that hides it as its last item.
     private string FullControlsText()
     {
-        string phase = SelectionBreak.Active && !string.IsNullOrEmpty(sessionConfig.ControlsReminderSelection) ? sessionConfig.ControlsReminderSelection : sessionConfig.ControlsReminder;
+        string phase = SelectionBreak.Active && !string.IsNullOrEmpty(sessionConfig.ControlsReminderSelection) ? SelectionReminder() : sessionConfig.ControlsReminder;
         return FormatControls(phase + ". C: hide controls", sessionConfig.AllowPause);
+    }
+
+    // The selection's controls: a choice block (the pair picker) has its own (no Enter), when the session gives one.
+    private string SelectionReminder()
+    {
+        return SelectionBreak.ChoiceActive && !string.IsNullOrEmpty(sessionConfig.ControlsReminderChoice) ? sessionConfig.ControlsReminderChoice : sessionConfig.ControlsReminderSelection;
     }
 
     private void RefreshControlsPill()
@@ -196,6 +202,12 @@ public class InstructionsPanel : MonoBehaviour
             changed = true;
         }
 
+        if (SelectionBreak.ChoiceActive != _wasChoice)
+        {
+            _wasChoice = SelectionBreak.ChoiceActive;
+            changed = true;
+        }
+
         if (changed || SelectionBreak.Active != _reminderForSelection)
         {
             _reminderForSelection = SelectionBreak.Active;
@@ -206,13 +218,14 @@ public class InstructionsPanel : MonoBehaviour
     // During a selection the reminder lists the selection's controls (SessionConfig.controlsReminderSelection, when the session sets one) and goes back to the foraging controls after.
     private void ShowReminderForPhase()
     {
-        if (_reminder == null || _collapsed != null || string.IsNullOrEmpty(sessionConfig.ControlsReminderSelection) || SelectionBreak.Active == _reminderForSelection)
+        if (_reminder == null || _collapsed != null || string.IsNullOrEmpty(sessionConfig.ControlsReminderSelection) || (SelectionBreak.Active == _reminderForSelection && SelectionBreak.ChoiceActive == _wasChoice))
         {
             return;
         }
 
         _reminderForSelection = SelectionBreak.Active;
-        _reminder.Show(FormatControls(_reminderForSelection ? sessionConfig.ControlsReminderSelection : sessionConfig.ControlsReminder, sessionConfig.AllowPause));
+        _wasChoice = SelectionBreak.ChoiceActive;
+        _reminder.Show(FormatControls(_reminderForSelection ? SelectionReminder() : sessionConfig.ControlsReminder, sessionConfig.AllowPause));
     }
 
     // "Mouse: look. W / S: walk." -> "[Mouse] look      [W / S] walk": each "Key: action" pair with the key as a chip, pairs spaced apart.

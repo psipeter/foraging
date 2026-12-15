@@ -25,14 +25,14 @@ import figure_paths
 OCCASIONS = 5
 GRID, K, PAIRS = 9, 8, 16
 SHIFT = 0.025                                       # the grid's shift per occasion
-WINDOWS = {"easy": (0.05, 0.95), "medium": (0.25, 0.75), "hard": (0.05, 0.95)}              # the grid's span on each feature, before the shift
+WINDOWS = {"easy": (0.05, 0.95), "medium": (0.05, 0.95), "hard": (0.05, 0.95)}              # the grid's span on each feature, before the shift
 MIX = {"easy": {"weights": 16, "conjunction": 0}, "medium": {"weights": 8, "conjunction": 8}, "hard": {"weights": 0, "conjunction": 16}}
 INK, MUTED = cx2_maps.INK, cx2_maps.MUTED
 
 
 def grid_nodes(map_name, occasion):
     lo, hi = WINDOWS[map_name]
-    shift = (occasion - (OCCASIONS - 1) / 2) * SHIFT
+    shift = (occasion % OCCASIONS - (OCCASIONS - 1) / 2) * SHIFT          # (a session has OCCASIONS occasions; a bank of more cycles the shift, so the first OCCASIONS of the bank are the session's)
     axis = np.linspace(lo + shift, hi + shift, GRID)
     s, c = np.meshgrid(axis, axis, indexing="ij")
     return np.stack([s.ravel(), c.ravel()], axis=1)
@@ -66,12 +66,12 @@ def occasion_pairs(terms, map_name, occasion, earlier):
     raise RuntimeError("could not find pairs distinct from the earlier occasions")
 
 
-def build(map_name):
-    """The items of every occasion of a map: a list of dicts."""
+def build(map_name, n=OCCASIONS):
+    """The items of every occasion of a map: a list of dicts (`n` = OCCASIONS for a session; a larger bank has the session's occasions first, then new pairs and the same shifts again)."""
     terms = pool.Terms(cx2_maps.MAPS[map_name])
     additive = terms.combine(kh=0.0)
     occasions, earlier = [], []
-    for t in range(OCCASIONS):
+    for t in range(n):
         nodes = grid_nodes(map_name, t)
         values = terms.value(nodes)
         best = np.argsort(-values, kind="stable")[:K]
@@ -85,6 +85,40 @@ def build(map_name):
             "pairs": [{"id": i, "kind": kinds[i], "left": pairs[i, 0].round(4).tolist(), "right": pairs[i, 1].round(4).tolist(), "left_value": round(float(left[i]), 4), "right_value": round(float(right[i]), 4),
                        "correct": "left" if left[i] > right[i] else "right", "additive_belief_disagrees": bool((add_left[i] > add_right[i]) != (left[i] > right[i]))} for i in range(PAIRS)]})
     return occasions
+
+
+TUTORIAL_GAP = 0.15                                 # a tutorial pair's values differ by at least this share of the map's range: practice pairs have a clear answer
+
+
+def tutorial_occasions(value_of, occasions=3, pairs=PAIRS, seed=0):
+    """The items of the tutorial's tests (PI, 2026-12-11): per test a 9 x 9 grid over the full plane (shifted a little between tests) and `pairs` random pairs at least 0.3 apart whose true values differ by at least
+    `TUTORIAL_GAP` of the map's range, new pairs each test. `value_of(shape, colour)` is the session's own map. Same dict layout as `build`'s occasions (kind "tutorial")."""
+    axis = np.linspace(0.0, 1.0, 21)
+    ss, cc = np.meshgrid(axis, axis, indexing="ij")
+    probe = value_of(ss.ravel(), cc.ravel())
+    least = TUTORIAL_GAP * float(probe.max() - probe.min())
+    out, earlier = [], []
+    for t in range(occasions):
+        nodes = grid_nodes("easy", t)
+        rng = np.random.default_rng([int(seed), 917, t])
+        a, b = rng.random((6000, 2)), rng.random((6000, 2))
+        ok = (np.hypot(*(a - b).T) >= 0.3) & (abs(value_of(a[:, 0], a[:, 1]) - value_of(b[:, 0], b[:, 1])) >= least) & tools.clear_of(a, b, np.array(earlier) if earlier else None)
+        idx = np.flatnonzero(ok)
+        if len(idx) < pairs:
+            raise RuntimeError("too few tutorial pairs")
+        chosen = []
+        for i in rng.permutation(idx):
+            pair = np.stack([a[i], b[i]])
+            if tools.clear_of(pair[None, 0], pair[None, 1], np.array(earlier + chosen))[0] if (earlier or chosen) else True:
+                chosen.append(pair)
+            if len(chosen) == pairs:
+                break
+        if len(chosen) < pairs:
+            raise RuntimeError("too few distinct tutorial pairs")
+        earlier += chosen
+        out.append({"occasion": t, "grid": {"m": GRID, "k": K, "nodes": nodes.round(4).tolist()},
+                    "pairs": [{"id": i, "kind": "tutorial", "left": p[0].round(4).tolist(), "right": p[1].round(4).tolist()} for i, p in enumerate(chosen)]})
+    return out
 
 
 def occasion_items(occasion):

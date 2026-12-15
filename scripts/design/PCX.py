@@ -9,6 +9,7 @@ TITLE = "Study A"                 # what participants see (the menu, the screens
 NAME = "Complexity study"
 REQUIRES = ("TUT",)
 SHUFFLE_SESSIONS = True           # every participant plays all six sessions (the three base maps and their transposed copies) in an order drawn for them (`session_order.py`, PI 2026-12-08)
+ENABLED = False                   # hidden (PI, 2026-12-10), replaced by CX2 as the main experiment (2026-12-11): the design, table, realised cells, assets and files stay; `build_experiment.py` takes it out of the catalog. To offer it again: remove this line and rebuild.
 TEMPLATE_SESSION = "FOR_S1"
 
 

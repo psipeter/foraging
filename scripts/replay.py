@@ -223,6 +223,8 @@ def with_selection_bushes(log):
     break_ends = sorted(e["t"] for e in log.events if e["type"] == "rank_break_end")        # a set whose try was interrupted (a resume) stands until its break's aborted end
     total = n0
     for e in (e for e in log.events if e["type"] == "rank_set"):
+        if _payload(e).get("kind") in ("choice", "rank"):
+            continue                          # a choice (the pair picker) or a rank set (four bushes) is seen from its own camera at a vantage in the world, not from the player's: its bushes are not candidates for what the player sees
         rows = _payload(e)["bushes"]
         pos.append(np.array([[r["x"], r["z"]] for r in rows], dtype=float).reshape(-1, 2))
         radius.append(np.array([r["radius"] for r in rows], dtype=float))

@@ -26,14 +26,16 @@ MonoBehaviour:
   memoryAidLabelFullSizeDistance: 15
   selectionEvery: 1
   selectionLeavings: 
-  selectionSets: 1
+  selectionSets: 17
+  selectionBreakSets: 17,17,17,17
+  selectionChoiceMax: 150
   selectionSeconds: 45
   selectionFinal: 1
   selectionScoreFinalOnly: 0
   selectionUntimedBreaks: 0
   selectionCooldown: 0
   selectionSettleDepth: 0
-  selectionPoolSets: 4
+  selectionPoolSets: 68
   selectionFadeSeconds: 0.4
   selectionGraySeconds: 0.25
   selectionFruitSeconds: 0.05
@@ -61,12 +63,12 @@ MonoBehaviour:
   selectionGridSpacing: 7
   selectionGridDistance: 28
   selectionGridPreset: balanced
-  selectionGridPlan: fine
+  selectionGridPlan: items
   selectionGridNodes: 9
   selectionFitStage: 1
   selectionViewRect: {x: 0.03, y: 0.05, z: 0.97, w: 0.95}
   selectionHexMargin: 1
-  selectionTopKPoints: 200
+  selectionTopKPoints: 150
   selectionPaid: all
   selectionRimScale: 1.15
   selectionRimBoost: 3
@@ -99,6 +101,17 @@ MonoBehaviour:
   selectionPickScale: 1
   selectionMissedSeconds: 30
   selectionBlackSeconds: 0.5
+  selectionChoiceSeconds: 7
+  selectionChoicePoints: 10
+  selectionChoiceText: Which bush is worth more?
+  selectionChoiceDistance: 11
+  selectionChoiceSpacing: 9
+  selectionChoiceCameraHeight: 5.1
+  selectionChoiceCameraPitch: 6
+  selectionChoiceCameraFov: 75
+  selectionChoiceGapSeconds: 0.3
+  selectionChoiceHoldSeconds: 0.35
+  controlsReminderChoice: 'Mouse / Arrows: move cursor. Space / Click: choose'
   instructionsFile: Experiments/TUT/instructions_S2.txt
   sessionLabel: Tutorial
   hintsFile: 
@@ -106,8 +119,8 @@ MonoBehaviour:
   scoreCaptionSelection: Points earned from tests
   scoreNote: '**Payment** is based on total points earned'
   scoreBarMarks:
-  - 885
-  - 2671
+  - 1192
+  - 3071
   scoreMoneyPer100Points: 0.03
   scoreStarHints:
   - You earned less than the unselective forager, who takes every nearby bush. To

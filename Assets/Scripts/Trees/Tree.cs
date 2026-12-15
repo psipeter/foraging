@@ -446,13 +446,13 @@ public class Tree : MonoBehaviour
 
     // Selection: the rank this bush was given (1 = the first harvested) shown as a number above the crown, facing the camera at the
     // size reference harvestRingSizeDeg (the ring itself is the crosshair's). 0 removes it. A spent bush keeps its number.
-    public void SetRank(int rank)
+    public void SetRank(int rank, Transform camera = null)
     {
-        SetLabel(rank > 0 ? rank.ToString() : null);
+        SetLabel(rank > 0 ? rank.ToString() : null, camera);
     }
 
     // The same white number above the crown with any text (null or empty removes it): the rank of a selection, or the total a spent bush paid (MemoryAid).
-    public void SetLabel(string text)
+    public void SetLabel(string text, Transform camera = null)
     {
         if (string.IsNullOrEmpty(text))
         {
@@ -481,7 +481,7 @@ public class Tree : MonoBehaviour
 
         _rankLabel.text = text;
         _rankLabel.gameObject.SetActive(true);
-        _rankCamera = Camera.main != null ? Camera.main.transform : null;
+        _rankCamera = camera != null ? camera : (Camera.main != null ? Camera.main.transform : null);          // (`camera`: the selection stage's own view, when the main camera is switched off)
         PlaceRank();
     }
 

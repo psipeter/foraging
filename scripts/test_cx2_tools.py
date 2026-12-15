@@ -36,6 +36,15 @@ def test_weights_pairs_are_trade_offs_with_a_small_conjunction_and_hard_has_none
         tools.binary_pairs(terms("hard"), "weights", 8, np.random.default_rng(0))
 
 
+@pytest.mark.parametrize("name", ["easy", "medium"])
+def test_weights_pairs_split_the_shape_heavy_and_colour_heavy_beliefs_by_the_floor(name):
+    t = terms(name)
+    pairs = tools.binary_pairs(t, "weights", 8, np.random.default_rng(1))
+    heavy = [t.rescaled(t.combine(**{k: tools.WEIGHT_CHECK_K})) for k in ("kf", "kg")]
+    d = [h(pairs[:, 0]) - h(pairs[:, 1]) for h in heavy]
+    assert (abs(d[0] - d[1]) >= tools.MIN_WEIGHT_SPLIT * t.sd - 1e-12).all()
+
+
 def test_conjunction_quartets_have_a_larger_interaction_contrast_than_random_ones():
     t = terms("medium")
     q = tools._quartets(t, 6, np.random.default_rng(0))

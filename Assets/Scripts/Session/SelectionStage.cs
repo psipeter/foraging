@@ -52,6 +52,11 @@ public class SelectionStage : MonoBehaviour
     private readonly MouseFilter _filter = new MouseFilter("cursor");
     private bool _picking;
     private int _target;
+    private bool _commit;                           // a choice: the last pick confirms by itself
+    private bool _rank;                             // a rank set: picks are numbered in order (a ring under each and its rank above the crown, selectionRankMarker), no hover halo, a pick is taken back only by clicking it
+    private readonly List<Tree> _pickOrder = new List<Tree>();
+    private Camera _worldCamera;                    // the choice block's camera in the real world (ShowWorld)
+    private System.Func<float, float, float> _groundSampler;      // the terrain's height, while the world camera shows (the ring under a pick follows the real ground)
     private bool _fogWas;
     private Mesh _groundMesh;
     private Vector2[] _groundXZ;
@@ -473,8 +478,11 @@ public class SelectionStage : MonoBehaviour
 
         var ring = new GameObject("StageRing");
         ring.transform.SetParent(transform, false);
-        ring.transform.position = new Vector3(tree.transform.position.x, Origin.y, tree.transform.position.z);
-        ring.AddComponent<MeshFilter>().sharedMesh = RingMesh(tree.CanopyRadius * 1.15f, tree.CanopyRadius * 1.15f * 1.2f, new Vector2(tree.transform.position.x - Origin.x, tree.transform.position.z - Origin.z));
+        bool world = _groundSampler != null;
+        float baseY = world ? tree.transform.position.y : Origin.y;
+        ring.transform.position = new Vector3(tree.transform.position.x, baseY, tree.transform.position.z);
+        Vector2 at = world ? new Vector2(tree.transform.position.x, tree.transform.position.z) : new Vector2(tree.transform.position.x - Origin.x, tree.transform.position.z - Origin.z);
+        ring.AddComponent<MeshFilter>().sharedMesh = RingMesh(tree.CanopyRadius * 1.15f, tree.CanopyRadius * 1.15f * 1.2f, at, baseY);
         MeshRenderer renderer = ring.AddComponent<MeshRenderer>();
         renderer.sharedMaterial = _ringMaterial;
         renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -483,7 +491,7 @@ public class SelectionStage : MonoBehaviour
     }
 
     // The ring's mesh follows the ground: each vertex is at the ground's height there (the corner of the middle tile is not exactly flat, and a flat ring would go under the ground there), a little above it.
-    private Mesh RingMesh(float inner, float outer, Vector2 centre)
+    private Mesh RingMesh(float inner, float outer, Vector2 centre, float baseY)
     {
         const int segments = 64;
         var vertices = new Vector3[2 * segments];
@@ -492,8 +500,8 @@ public class SelectionStage : MonoBehaviour
         {
             float angle = 2f * Mathf.PI * i / segments;
             var direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
-            vertices[2 * i] = new Vector3(direction.x * inner, GroundHeight(centre + direction * inner) + 0.08f, direction.y * inner);
-            vertices[2 * i + 1] = new Vector3(direction.x * outer, GroundHeight(centre + direction * outer) + 0.08f, direction.y * outer);
+            vertices[2 * i] = new Vector3(direction.x * inner, RingHeight(centre + direction * inner, baseY) + 0.08f, direction.y * inner);
+            vertices[2 * i + 1] = new Vector3(direction.x * outer, RingHeight(centre + direction * outer, baseY) + 0.08f, direction.y * outer);
             int a = 2 * i, b = 2 * i + 1, c = (2 * i + 2) % (2 * segments), d = (2 * i + 3) % (2 * segments);
             triangles[6 * i] = a;
             triangles[6 * i + 1] = c;
@@ -509,6 +517,12 @@ public class SelectionStage : MonoBehaviour
         return mesh;
     }
 
+    // The ground's height at a point of the ring, from the ring's own base: the stage's tiles (stage coordinates), or the real terrain while the world camera shows (world coordinates).
+    private float RingHeight(Vector2 p, float baseY)
+    {
+        return _groundSampler != null ? _groundSampler(p.x, p.y) - baseY : GroundHeight(p);
+    }
+
     private static void KillRing(GameObject ring)
     {
         Kill(ring.GetComponent<MeshFilter>().sharedMesh);
@@ -518,12 +532,32 @@ public class SelectionStage : MonoBehaviour
     // Takes the rings away (the set's bushes are gone).
     public void ClearMarks()
     {
+        _pickOrder.Clear();
         foreach (GameObject ring in _rings.Values)
         {
             KillRing(ring);
         }
 
         _rings.Clear();
+    }
+
+    // The rank (1 = best) of each picked bush as the white number floating above its crown (`Tree.SetRank`, seen from the stage's camera): static, it appears and renumbers at once; an unpicked bush has none.
+    private void RefreshRankLabels()
+    {
+        if (!_config.SelectionRankMarker.Contains("number"))
+        {
+            return;
+        }
+
+        Transform view = _worldCamera != null && _worldCamera.enabled ? _worldCamera.transform : _camera.transform;
+        foreach (Tree tree in _trees)
+        {
+            if (tree != null)
+            {
+                int index = _pickOrder.IndexOf(tree);
+                tree.SetRank(index >= 0 ? index + 1 : 0, view);
+            }
+        }
     }
 
     // A ring with a dark outline and a centre dot: readable on the green ground and on a bush.
@@ -601,6 +635,47 @@ public class SelectionStage : MonoBehaviour
         }
     }
 
+    // The choice block's view (docs/PAIR_PICKER_PLAN.md, section 7): a copy of the player's camera standing at `position` in the real world, looking along `yaw` and `pitch`, draws the real terrain, the sky and the mountains
+    // with the sun as it is set (SunController.NoonHeld); the world's own bushes are left out (their layer is not in its culling mask) and the choice's two stand on the real ground. The player is not moved and its camera
+    // is only switched off, as for the stage. `ground` gives the terrain's height at (x, z) for the ring under a picked bush. Call it under the black cover; `Show(false)` ends it.
+    public void ShowWorld(bool on, Vector3 position, float yaw, float pitch, float fov, System.Func<float, float, float> ground)
+    {
+        if (!on)
+        {
+            if (_worldCamera != null)
+            {
+                _worldCamera.enabled = false;
+            }
+
+            _groundSampler = null;
+            return;
+        }
+
+        if (_worldCamera == null)
+        {
+            var cameraObject = new GameObject("ChoiceWorldCamera");
+            cameraObject.transform.SetParent(transform, false);
+            _worldCamera = cameraObject.AddComponent<Camera>();
+            _worldCamera.CopyFrom(_main);
+            _worldCamera.cullingMask = (_main.cullingMask & ~(1 << LayerMask.NameToLayer("Tree"))) | (1 << SelectionBreak.StageLayer);
+            _worldCamera.GetUniversalAdditionalCameraData().renderPostProcessing = true;
+        }
+
+        _worldCamera.fieldOfView = fov;
+        _worldCamera.transform.SetPositionAndRotation(position, Quaternion.Euler(pitch, yaw, 0f));
+        _camera.enabled = false;
+        _light.enabled = false;
+        RenderSettings.fog = _fogWas;                         // the world's own fog setting (the stage switched it off)
+        _worldCamera.enabled = true;
+        if (_main != null)
+        {
+            _main.enabled = false;
+        }
+
+        Showing = true;
+        _groundSampler = ground;
+    }
+
     // The stage camera and light on or off; the player's camera is the other way round. The caller holds the sun's lighting (SunController.SetStageLighting) and fades around the switch.
     public void Show(bool on)
     {
@@ -622,6 +697,11 @@ public class SelectionStage : MonoBehaviour
 
         _camera.enabled = on;
         _light.enabled = on;
+        if (!on && _worldCamera != null)
+        {
+            _worldCamera.enabled = false;
+            _groundSampler = null;
+        }
     }
 
     // Fades the black cover in (1) or out (0) over `seconds` (real time).
@@ -645,15 +725,19 @@ public class SelectionStage : MonoBehaviour
     }
 
     // [Space] or a click on the bush under the cursor (moved by the mouse or the arrow keys) picks it (up to `target`) or, on a picked one, unpicks it, and [Enter] confirms once `target` are picked, until EndPicking.
-    public void BeginPicking(IEnumerable<Tree> trees, int target)
+    // `commitOnPick` (a choice): the pick that makes `target` ends the set at once (OnConfirm follows OnPick), and a pick is not taken back.
+    public void BeginPicking(IEnumerable<Tree> trees, int target, bool commitOnPick = false, bool rank = false)
     {
         _target = target;
+        _commit = commitOnPick;
+        _rank = rank;
+        _pickOrder.Clear();
         ClearMarks();
         _trees.Clear();
         _trees.AddRange(trees);
         _picked.Clear();
         _hover = null;
-        _position = new Vector2(Screen.width, Screen.height) * 0.5f;
+        _position = new Vector2(Screen.width * 0.5f, Screen.height * (commitOnPick || rank ? 0.36f : 0.5f));          // a choice's cursor starts between the two bushes at the height of their bodies (a squat bush lies low on the screen), the grid's in the middle
         _picking = true;
         _cursor.gameObject.SetActive(true);
         _cursor.transform.SetAsLastSibling();
@@ -685,7 +769,7 @@ public class SelectionStage : MonoBehaviour
         _position.y = Mathf.Clamp(_position.y, 0f, Screen.height);
         PlaceCursor();
 
-        Ray ray = _camera.ScreenPointToRay(_position);
+        Ray ray = (_worldCamera != null && _worldCamera.enabled ? _worldCamera : _camera).ScreenPointToRay(_position);
         _hover = null;
         float nearest = float.MaxValue;
         foreach (Tree tree in _trees)
@@ -701,22 +785,42 @@ public class SelectionStage : MonoBehaviour
         if (_hover != null && ((keyboard != null && keyboard.spaceKey.wasPressedThisFrame) || mouse.leftButton.wasPressedThisFrame))       // [Space] or a click picks or unpicks the bush under the cursor, whether the mouse or the arrow keys put it there
         {
             Tree clicked = _hover;
-            if (_picked.Remove(clicked))
+            if (!_commit && _picked.Remove(clicked))
             {
+                _pickOrder.Remove(clicked);
                 SetRing(clicked, false);
+                if (_rank)
+                {
+                    RefreshRankLabels();
+                }
+
                 OnClicked?.Invoke(false);
                 OnUnpick?.Invoke(clicked);
             }
             else if (_picked.Count < _target)
             {
                 _picked.Add(clicked);
-                if (_config.SelectionMarker == "ring")
+                _pickOrder.Add(clicked);
+                if (_rank)
+                {
+                    if (_config.SelectionRankMarker.Contains("ring"))
+                    {
+                        SetRing(clicked, true);
+                    }
+
+                    RefreshRankLabels();
+                }
+                else if (_config.SelectionMarker == "ring")
                 {
                     SetRing(clicked, true);
                 }
 
                 OnClicked?.Invoke(true);
                 OnPick?.Invoke(clicked);
+                if (_commit && _picked.Count == _target)
+                {
+                    OnConfirm?.Invoke();
+                }
             }
         }
 
@@ -732,7 +836,11 @@ public class SelectionStage : MonoBehaviour
                 continue;
             }
 
-            if (_picked.Contains(tree) && _config.SelectionMarker != "ring")
+            if (_rank)
+            {
+                tree.SetHighlight(0f, false, true);                 // no hover halo and no highlight on a pick: the ring and the number mark it
+            }
+            else if (_picked.Contains(tree) && _config.SelectionMarker != "ring")
             {
                 tree.SetHighlight(1f, true, true);
             }
@@ -761,6 +869,6 @@ public class SelectionStage : MonoBehaviour
         }
 
         distance = (-b - Mathf.Sqrt(discriminant)) / a;
-        return distance > 0f && ray.GetPoint(distance).y >= Origin.y;
+        return distance > 0f && ray.GetPoint(distance).y >= tree.transform.position.y;
     }
 }

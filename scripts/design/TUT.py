@@ -158,7 +158,7 @@ Selection
 
 We will sometimes **test** what you've learned.
 
-In each test, **select** the {picks} most valuable bushes.
+For this test, **select** the {picks} most valuable bushes.
 
 Press [Enter] to continue
 
@@ -173,7 +173,14 @@ Scores stay **hidden** until later.
 Press [Enter] to continue
 
 @selection_start 2
-!objective Select the {picks} most valuable bushes
+Selection
+!objective Rank the bushes from best to worst
+
+We will sometimes **test** what you've learned.
+
+For this test, **rank** the bushes from best (1) to worst (4).
+
+Press [Enter] to continue
 
 @selection_start 3
 !objective Select the {picks} most valuable bushes
@@ -259,6 +266,9 @@ Press [Escape] to pause
 """
 
 
+TUT_PAIRS = {"selectionBreakSets": "1,16,17", "selectionPoolSets": 34}      # break 1 a grid, break 2 the 16 pairs, break 3 both (PI, 2026-12-11)
+
+
 def score_bar(kind):
     """The end screen's score bar of S1 (the timed phase): the benchmark triple of the session's world (`design/common.score_bar_fields`)."""
     return score_bar_fields(f"{CODE}_{kind}1")
@@ -281,7 +291,7 @@ def instances():
                      {"keyLookYawSpeed": CONTROLS_FIELDS["keyLookYawSpeed"], "keyLookPitchSpeed": CONTROLS_FIELDS["keyLookPitchSpeed"], "selectionCursorKeySpeed": CONTROLS_FIELDS["selectionCursorKeySpeed"], "sessionDuration": SECONDS, "instructionsFile": f"Experiments/{CODE}/instructions_S1.txt", "hintsFile": f"Experiments/{CODE}/hints_S1.txt", "sessionLabel": LABEL, "controlsReminder": CONTROLS_REMINDER, "controlsReminderSelection": CONTROLS_REMINDER_SELECTION,
                       "scoreCaptionForaging": "Points earned from harvesting bushes", "scoreCaptionSelection": "Points earned from tests",
                       "scoreNote": "", "scoreMoneyPer100Points": BONUS_PER_100_POINTS, **score_bar(kind),
-                      "isPractice": True, "clockHeldAtStart": True, "patchWalls": 2, "memoryAid": True, "memoryAidFruitAlpha": 0.95, "memoryAidFruitGray": 0.0, "memoryAidCanopyAlpha": 0.95, "memoryAidCanopyGray": 0.0, "memoryAidLabelFullSizeDistance": 15.0, "sunStartElevation": SUN_START_ELEVATION, "crosshairRadius": CROSSHAIR_RADIUS, "crosshairRingSizeDeg": CROSSHAIR_RING_DEG, **FEEDBACK_FIELDS, "rewardFeedbackMax": float(c["feedback_max"]), **SELECTION_FIELDS, **{k: v for k, v in DENSE_SELECTION_FIELDS.items() if not k.startswith("selectionTimes")}, **TUT_SCHEDULE, "selectionText": ""},
+                      "isPractice": True, "clockHeldAtStart": True, "patchWalls": 2, "memoryAid": True, "memoryAidFruitAlpha": 0.95, "memoryAidFruitGray": 0.0, "memoryAidCanopyAlpha": 0.95, "memoryAidCanopyGray": 0.0, "memoryAidLabelFullSizeDistance": 15.0, "sunStartElevation": SUN_START_ELEVATION, "crosshairRadius": CROSSHAIR_RADIUS, "crosshairRingSizeDeg": CROSSHAIR_RING_DEG, **FEEDBACK_FIELDS, "rewardFeedbackMax": float(c["feedback_max"]), **SELECTION_FIELDS, **{k: v for k, v in DENSE_SELECTION_FIELDS.items() if not k.startswith("selectionTimes")}, **TUT_SCHEDULE, **tabled.CHOICE_FIELDS, **TUT_PAIRS, "selectionText": ""},
                      {"experiment": CODE, "index": 1, "cell": "tutorial", "tutorial": True, "knobs": c["knobs"], "world_seed": c["world_seed"], "calibrator": c["calibrator"], "transposed": kind == "M", **valuemap.describe()}))
     out.extend(part_two())
     return out
@@ -298,7 +308,9 @@ def part_two():
     tile_radius = factors.travel_time_settings(world.load_session(TEMPLATE_SESSION, tile_cluster_radius=TILE_CLUSTER_RADIUS), TRAVEL_SECONDS)["tile_radius"]           # part 2's patches (part 1's are `PART1_*`)
     for inst in tabled.instances_of(CODE, data={"cells": [cell]}, mirrors=True):
         kind = inst.name.split("_")[1][0]
-        fields = {**inst.session_fields, "instructionsFile": f"Experiments/{CODE}/instructions_S2.txt", "isPractice": True, "sessionLabel": LABEL,
+        breaks = int(inst.session_fields["selectionPoolSets"])                                        # one test per planned selection: each is a grid and 16 pairs (PI, 2026-12-11)
+        pair_tests = {**tabled.CHOICE_FIELDS, "selectionSets": 17, "selectionPoolSets": 17 * breaks, "selectionBreakSets": ",".join(["17"] * breaks)}
+        fields = {**inst.session_fields, **pair_tests, "instructionsFile": f"Experiments/{CODE}/instructions_S2.txt", "isPractice": True, "sessionLabel": LABEL,
                   "scoreCaptionForaging": "Points earned from harvesting bushes", "scoreCaptionSelection": "Points earned from tests", "scoreNote": "**Payment** is based on total points earned", **score_bar_fields(f"{CODE}_{kind}2")}
         patches = {"tileRadius": tile_radius, "tileBushes": TILE_BUSHES, "tileClusterRadius": TILE_CLUSTER_RADIUS, "tileClusterSpacing": TILE_CLUSTER_SPACING, "tileArrangement": "hex"}
         out.append(Instance(f"{CODE}_{kind}2", {**inst.fields, **patches}, fields, {**inst.design, "experiment": CODE, "index": 2, "cell": "tutorial part 2", "tutorial": True}))

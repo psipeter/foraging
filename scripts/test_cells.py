@@ -94,3 +94,58 @@ def test_a_design_module_over_realised_cells_builds_a_spec(monkeypatch):
 
 def test_a_design_with_no_realised_file_has_no_sessions():
     assert tabled.instances_of("NOFILE_XX") == []
+
+
+# ---------------------------------------------------------------- CX2 cells (value_maps.cx2: no Gini or interaction asked, no nuisance to draw)
+
+def cx2_stub(monkeypatch):
+    seen = {}
+
+    def realize(session, gini, interaction, klass, travel_time, valuemap=None, **overrides):
+        seen.update(gini=gini, interaction=interaction, klass=klass, valuemap=valuemap)
+        return {"map": valuemap, "settings": {"tile_radius": 69.3, "tile_placement": "balanced"}, "fields": {}, "achieved": {"factors": {}, "points": {}}, "within_tolerance": True, "rounds": 0}
+    monkeypatch.setattr(factors, "realize", realize)
+    return seen
+
+
+@pytest.mark.parametrize("name", value_maps.CX2_MAPS)
+def test_a_cx2_cell_is_the_map_with_the_peak_the_sessions_share_and_its_measured_gini_and_interaction(monkeypatch, name):
+    seen = cx2_stub(monkeypatch)
+    record = cells.realize_cell({"id": 1, "class": "cx2", "map": name, "travel_time": 4.0}, duration=300.0)
+    assert record["status"] == "ok" and seen["gini"] is None and seen["klass"] is None
+    assert record["peak"] == pytest.approx(factors.PEAK, abs=1e-3) and record["feedback_max"] == 6 and record["draw"] == 0 and record["failed_draws"] == []
+    d = seen["valuemap"].descriptors()
+    assert record["knobs"]["gini"] == pytest.approx(d["gini"], abs=1e-4) and record["knobs"]["interaction"] == pytest.approx(d["interaction"], abs=1e-4) and record["knobs"]["map"] == name
+    assert record["map"] == seen["valuemap"].to_dict() and record["duration"] == 300.0 and record["world_seed"] == cells.FIRST_WORLD_SEED + 100
+
+
+def test_a_cx2_cell_that_cannot_be_realised_is_inaccessible_with_its_reason(monkeypatch):
+    def refuse(*args, **kwargs):
+        raise ValueError("the best bush would be worth 11.0 points, over the cap")
+    monkeypatch.setattr(factors, "realize", refuse)
+    record = cells.realize_cell({"id": 2, "class": "cx2", "map": "easy", "travel_time": 4.0}, duration=180.0)
+    assert record["status"] == "inaccessible" and "over the cap" in record["failed_draws"][0]["error"]
+
+
+def test_the_session_of_a_cx2_cell_carries_its_bumps_negative_heights_included(monkeypatch):
+    cx2_stub(monkeypatch)
+    data = {"cells": [cells.realize_cell({"id": 1, "class": "cx2", "map": "medium", "travel_time": 4.0}, duration=300.0)]}
+    inst = tabled.instances_of("ZZ", data)[0]
+    assert inst.fields["rewardFunction.bumps.Array.size"] == 3 and min(v for k, v in inst.fields.items() if k.endswith(".height")) < 0
+    assert inst.design["knobs"]["map"] == "medium" and inst.design["value_map"]["bumps"] and inst.session_fields["rewardFeedbackMax"] == 6.0
+
+
+def test_factors_realize_uses_a_ready_map_and_keeps_the_cap(monkeypatch):
+    monkeypatch.setattr(factors, "check", lambda *a, **k: {"factors": {}, "points": {}})
+    r = factors.realize("FOR_S1", None, None, None, 4.0, valuemap=value_maps.cx2("hard", peak=6.0))
+    assert r["map"] == value_maps.cx2("hard", peak=6.0) and r["settings"]["tile_radius"] > 0
+    with pytest.raises(ValueError, match="cap"):
+        factors.realize("FOR_S1", None, None, None, 4.0, valuemap=value_maps.cx2("hard", peak=11.0))
+
+
+def test_the_cx2_experiment_is_a_table_of_the_three_maps_in_order_and_has_an_on_off_switch():
+    from design import CX2
+    table = json.loads((cells.TABLES / "CX2.json").read_text())
+    assert table["code"] == "CX2" == CX2.CODE and [c["class"] for c in table["cells"]] == ["cx2"] * 3
+    assert tuple(c["map"] for c in table["cells"]) == value_maps.CX2_MAPS and len({c["world_seed"] for c in table["cells"]}) == 3
+    assert isinstance(CX2.ENABLED, bool) and CX2.REQUIRES == ("TUT",) and tabled.SCHEDULES["CX2"] == tabled.SCHEDULES["PCX"]

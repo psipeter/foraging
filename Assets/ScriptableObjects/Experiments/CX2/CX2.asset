@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c43e39085c865c34f80e232be22946f5, type: 3}
+  m_Name: CX2
+  m_EditorClassIdentifier: Assembly-CSharp::ExperimentConfig
+  code: CX2
+  title: Study D
+  requires:
+  - TUT
+  sessions:
+  - {fileID: 11400000, guid: dfb267ff075eb3c0cbcfb8a3130c1be3, type: 2}
+  - {fileID: 11400000, guid: 312ad1a0b0106c258b30bc8a8b345f28, type: 2}
+  - {fileID: 11400000, guid: 53f9c79c110c3238bbda923c56ef6521, type: 2}
+  sessionsB: []
+  shuffleSessions: 0
+  countsTowardTotal: 1
+  estimatedMinutes: 0
+  typicalPoints: 0
+  paymentFinish: 0
+  paymentBonus: 0
+  paymentBonusPoints: 100

@@ -13,7 +13,13 @@ from design import Instance
 from design import FOR
 from design.common import BONUS_PER_100_POINTS, score_bar_fields
 
-SCHEDULES = {"PCX": (30.0, 90.0, 150.0, 210.0, 270.0)}          # an experiment's own selection times in session seconds (default `FOR.SELECTION_TIMES`): PCX five tests at 30 s and every 60 s from then, the last 30 s before the end (PI, 2026-12-08)
+SCHEDULES = {"PCX": (30.0, 90.0, 150.0, 210.0, 270.0), "CX2": (30.0, 90.0, 150.0, 210.0, 270.0)}          # an experiment's own selection times in session seconds (default `FOR.SELECTION_TIMES`): PCX five tests at 30 s and every 60 s from then, the last 30 s before the end (PI, 2026-12-08)
+CHOICE_FIELDS = {"selectionGridPlan": "items", "selectionPicks": 8, "selectionChoiceSeconds": 7.0, "selectionChoicePoints": 10.0, "selectionTopKPoints": 150.0, "selectionChoiceMax": 150.0,
+                 "selectionChoiceDistance": 11.0, "selectionChoiceSpacing": 9.0, "selectionChoiceCameraHeight": 5.1, "selectionChoiceCameraPitch": 6.0, "selectionChoiceCameraFov": 75.0,
+                 "selectionChoiceGapSeconds": 0.3, "selectionChoiceHoldSeconds": 0.35, "controlsReminderChoice": "Mouse / Arrows: move cursor. Space / Click: choose", "selectionChoiceText": "Which bush is worth more?"}          # the pair picker's fields, shared by CX2 and the tutorial (PI, 2026-12-11: the top-k test picks the best 8, pays up to 150, 10 points a pair, a break pays at most 300)
+RANK_FIELDS = {"selectionRankSeconds": 25.0, "selectionRankPoints": 4.0, "selectionRankSpacing": 6.5, "selectionRankDistance": 12.0, "selectionRankMarker": "number",
+               "selectionRankText": "Rank these four bushes from best (1) to worst (4)"}          # the rank block (docs/RANK_PROBES_PLAN.md; seconds and points are placeholders until the pilots and the pay structure)
+FIELDS_BY_CODE = {"CX2": {"selectionSets": 7, "selectionPicks": 8, "selectionPoolSets": 35, **CHOICE_FIELDS, **RANK_FIELDS}}          # an experiment's own fields, merged last: CX2's battery (a 9 x 9 grid, best 8, then six sets of four bushes to rank on the diagonal maps; docs/RANK_PROBES_PLAN.md)
 SELECTION_LAST_SECONDS = 10.0          # SessionConfig.selectionLastSeconds: no scheduled selection starts in the last seconds
 
 
@@ -42,7 +48,7 @@ def instances_of(code, data=None, mirrors=None):
         for kind, valuemap in (("S", base), ("M", base.mirror())) if mirrors else (("S", base),):
             fields = FOR._fields({"tileRadius": s["tile_radius"]}, c["world_seed"], valuemap)
             session_fields = {"sessionDuration": float(c.get("duration", FOR.SECONDS)), "instructionsFile": f"Experiments/{code}/instructions_S{n}.txt", "isPractice": False, "crosshairRadius": FOR.CROSSHAIR_RADIUS,
-                              "crosshairRingSizeDeg": FOR.CROSSHAIR_RING_DEG, **FOR.FEEDBACK_FIELDS, "rewardFeedbackMax": float(c["feedback_max"]), **FOR.SELECTION_FIELDS, **{k: v for k, v in FOR.DENSE_SELECTION_FIELDS.items() if not k.startswith("selectionTimes")}, **schedule, **FOR.CONTROLS_FIELDS, "scoreMoneyPer100Points": BONUS_PER_100_POINTS, **score_bar_fields(f"{code}_{kind}{n}")}
+                              "crosshairRingSizeDeg": FOR.CROSSHAIR_RING_DEG, **FOR.FEEDBACK_FIELDS, "rewardFeedbackMax": float(c["feedback_max"]), **FOR.SELECTION_FIELDS, **{k: v for k, v in FOR.DENSE_SELECTION_FIELDS.items() if not k.startswith("selectionTimes")}, **schedule, **FIELDS_BY_CODE.get(code, {}), **FOR.CONTROLS_FIELDS, "scoreMoneyPer100Points": BONUS_PER_100_POINTS, **score_bar_fields(f"{code}_{kind}{n}")}
             design = {"experiment": code, "index": n, "cell": c["id"], "knobs": c["knobs"], "nuisance_draw": c["draw"], "world_seed": c["world_seed"], "calibrator": c["calibrator"], "transposed": kind == "M",
                       **valuemap.describe()}
             out.append(Instance(f"{code}_{kind}{n}", fields, session_fields, design))
