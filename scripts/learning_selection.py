@@ -32,10 +32,12 @@ from strategy_plot import MARKERS, SVG_TEXT_AS_TEXT, TITLE_COLOR, labels_for, ni
 LEARNING, FIGURES, ROOT = lf.LEARNING, lf.FIGURES, lf.ROOT
 SELECTION_TIMES, DURATION, REF_INK, MEAN_INK = lf.SELECTION_TIMES, lf.DURATION, lf.REF_INK, lf.MEAN_INK
 DOT_ALPHA = 0.7
-DOT_AREA = 14.0                                   # marker area (points squared, before `scale()`)
+DOT_AREA = 7.0                                   # marker area (points squared, before `scale()`)
 DOT_JITTER = 2.0                                  # seconds between participants along the time axis
 Y_LABEL = "Sum of the picked bushes'\nvalues (true points per fruit)"
 LEGEND_TEXT = ("Random picks", "Best picks")
+STOPPED_TEXT = "* stopped early"
+PANEL_TEXT = "In panels: slope per 100 s, p"
 
 
 # --- the computations (pure: tested on synthetic tables) -------------------------------------------------------------------------------------------------------
@@ -57,21 +59,19 @@ def load_tables(code, since):
     """(the set sums, ids in sorted order, provenance) of the finished runs of `code` started at or after `since`."""
     import human_data
     h = human_data.load(exclude=("petertest",))
-    p = h.participants
-    p = p[(p["experiment"] == code) & (p["status"] == "finished") & (p["started_at"] >= since)]
-    ids, runs = sorted(p["participant"]), set(p["run_id"])
+    ids, runs, stopped = lf.batch(h.participants, code, since)
     if not ids:
         sys.exit(f"no finished {code} run started at or after {since}")
     sums = set_sums(lf.pick_rows(h, code, runs))
     inputs = {str((ROOT / "ForagingData" / human_data.DB_NAME).relative_to(ROOT)): lf.sha256(ROOT / "ForagingData" / human_data.DB_NAME)}
     git = lambda *a: subprocess.run(["git", "-C", str(ROOT), *a], capture_output=True, text=True).stdout.strip()
     prov = {"code": code, "since": since, "commit": git("rev-parse", "--short", "HEAD"), "dirty": bool(git("status", "--porcelain", "--untracked-files=no")), "inputs_sha256": inputs,
-            "constants": {"SELECTION_TIMES": list(SELECTION_TIMES), "DOT_JITTER": DOT_JITTER, "BOOTSTRAP": 1000}, "participants": len(ids)}
+            "constants": {"SELECTION_TIMES": list(SELECTION_TIMES), "DOT_JITTER": DOT_JITTER, "BOOTSTRAP": 1000}, "participants": len(ids), "stopped": sorted(stopped)}
     return sums, ids, prov
 
 
 # --- drawing ------------------------------------------------------------------------------------------------------------------------------------------------------
-def draw_figure(sums, ids, labels, code, mode="paper"):
+def draw_figure(sums, ids, labels, code, mode="paper", stopped=()):
     """A row of panels, a column per session; returns (the figure, the table of every participant's fit in every panel)."""
     cfg = plots._style(mode)
     if SVG_TEXT_AS_TEXT:
@@ -79,7 +79,7 @@ def draw_figure(sums, ids, labels, code, mode="paper"):
     colour, marker = dict(zip(ids, plots.SERIES)), dict(zip(ids, MARKERS))
     n_slots = int(sums["slot"].max()) + 1
     fig, axes = plt.subplots(1, n_slots, figsize=(cfg["width"], cfg["panel_height"] * 0.85 + 0.9), sharex=True, sharey=True, squeeze=False, layout="constrained")
-    ms, lw_fit = 3.2 * scale(), 1.2 * scale()
+    ms, lw_fit = 2.4 * scale(), 1.2 * scale()
     fits = []
     refs = references(sums)
     offset = {w: (i - (len(ids) - 1) / 2) * DOT_JITTER for i, w in enumerate(ids)}
@@ -91,7 +91,7 @@ def draw_figure(sums, ids, labels, code, mode="paper"):
             ax.plot([SELECTION_TIMES[k] for k in ks], [refs[(c, k)][j] for k in ks], color=REF_INK, lw=scale(), ls=style, zorder=1)
         f = sums[sums["slot"] == c]
         plots.sns.scatterplot(data=f, x="x", y="value", hue="who", style="who", palette=colour, markers=marker, s=DOT_AREA * scale() ** 2, alpha=DOT_ALPHA, linewidth=0, legend=False, ax=ax, zorder=3)
-        fits.append(fit.draw_fits(ax, f, ids, colour, labels, lw_fit, plots._small() * 0.85, x="x", session=c + 1))
+        fits.append(fit.draw_fits(ax, f, ids, colour, labels, lw_fit, plots._small() * 0.6, x="x", session=c + 1))
         ax.set_title(f"{code} complexity {c + 1}", color=TITLE_COLOR)
         plots.sns.despine(ax=ax, top=True, right=True)
         ax.set_xlabel("Time in session (s)")
@@ -105,7 +105,13 @@ def draw_figure(sums, ids, labels, code, mode="paper"):
     axes[0, 0].set_xlim(SELECTION_TIMES[0] - 12, SELECTION_TIMES[-1] + 12)
     handles = [Line2D([0], [0], color=colour[p], lw=0, marker=marker[p], markersize=ms, markeredgewidth=0) for p in ids]
     handles += [Line2D([0], [0], color=REF_INK, lw=scale(), ls=plots.STYLES[1]), Line2D([0], [0], color=REF_INK, lw=scale(), ls=plots.STYLES[2])]
-    fig.legend(handles, [labels[p] for p in ids] + list(LEGEND_TEXT), loc="outside lower center", ncols=4, frameon=False, fontsize=plots._small())
+    texts = [labels[p] for p in ids] + list(LEGEND_TEXT)
+    if stopped:
+        handles.append(Line2D([0], [0], lw=0))
+        texts.append(STOPPED_TEXT)
+    handles.append(Line2D([0], [0], lw=0))
+    texts.append(PANEL_TEXT)
+    fig.legend(handles, texts, loc="outside lower center", ncols=5, frameon=False, fontsize=plots._small() * 0.8, handlelength=1.4, columnspacing=1.0, labelspacing=0.3)         # below the panels: it never covers data
     return fig, pd.concat(fits, ignore_index=True)
 
 
@@ -119,8 +125,8 @@ def main(argv=None):
     ap.add_argument("--png", action="store_true", help="also write a PNG preview")
     args = ap.parse_args(argv)
     sums, ids, prov = load_tables(args.code, args.since)
-    labels = labels_for(ids, args.labels)
-    fig, fits = draw_figure(sums, ids, labels, args.code, args.mode)
+    labels = lf.starred(labels_for(ids, args.labels), prov["stopped"])
+    fig, fits = draw_figure(sums, ids, labels, args.code, args.mode, prov["stopped"])
     out = Path(args.out) if args.out else FIGURES / f"test_learning_{args.code}"
     out.parent.mkdir(parents=True, exist_ok=True)
     for ext in ("svg", "pdf") + (("png",) if args.png else ()):

@@ -97,6 +97,20 @@ def sha256(path):
     return h.hexdigest()
 
 
+def batch(participants, code, since):
+    """(Prolific ids in sorted order, their run ids, the ids that stopped early) of the runs of `code` started at or after `since`: the finished ones, and (2026-12-09) the unfinished ones with a completed session, who are the stopped (the figures star them and draw their completed sessions only)."""
+    p = participants[(participants["experiment"] == code) & (participants["started_at"] >= since)]
+    done = p[p["status"] == "finished"]
+    part = p[(p["status"] != "finished") & (p["n_completed"] >= 1)]
+    keep = pd.concat([done, part])
+    return sorted(set(keep["participant"])), set(keep["run_id"]), set(part["participant"]) - set(done["participant"])
+
+
+def starred(labels, stopped):
+    """`labels` with a * after each stopped participant's."""
+    return {w: lab + ("*" if w in stopped else "") for w, lab in labels.items()}
+
+
 def pick_rows(h, code, runs):
     """One row per pick (see `pick_values`) of the sessions of `runs`: columns who, session_index, name, set, t (the scheduled time of the set), order (1 = the best rank), pick, bestk, value (the pick's own value in points per fruit), grid_mean, bestk_value (the mean of its grid and of the grid's best k)."""
     import learning_measures as lm
@@ -106,7 +120,7 @@ def pick_rows(h, code, runs):
     picks = h.picks()
     who = h.participants.set_index("run_id")["participant"]
     rows = []
-    s = h.sessions[(h.sessions["practice"] == 0) & (h.sessions["experiment"] == code) & h.sessions["run_id"].isin(runs)]
+    s = h.sessions[(h.sessions["practice"] == 0) & (h.sessions["completed"] == 1) & (h.sessions["experiment"] == code) & h.sessions["run_id"].isin(runs)]
     for r in s.itertuples():
         folder = ROOT / "ForagingData" / r.run_id / f"{r.session_index:02d}"
         data = rundata.read_session(folder)

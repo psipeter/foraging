@@ -38,14 +38,15 @@ def p_text(p):
     return "p<0.001" if p < 0.001 else f"p={p:.3f}"
 
 
-def draw_fits(ax, frame, ids, colour, labels, lw, size, x="t", y="value", **keys):
-    """regplot of each participant's points (line and band only: the dots are drawn by the caller), the slope and p of each in the corner of `ax`; returns `fits_table` of the panel."""
+def draw_fits(ax, frame, ids, colour, labels, lw, size, x="t", y="value", legend=True, **keys):
+    """regplot of each participant's points (line and band only: the dots are drawn by the caller), each line labelled with the participant's slope per `TIME_UNIT` and p, and (with `legend`) the panel's legend of those labels, which matplotlib places where it covers the fewest points and lines (`loc="best"`, decided when the figure is drawn, so call this after everything else is on the axes); returns `fits_table` of the panel."""
     table = fits_table(frame, ids, labels, x, y, **keys)
-    for w in table["who"]:
-        plots.sns.regplot(data=frame[frame["who"] == w], x=x, y=y, scatter=False, ci=95, seed=0, color=colour[w], line_kws={"lw": lw}, truncate=True, ax=ax)
-    for i, r in enumerate(table.itertuples()):
-        ax.text(0.03, 0.97 - i * 0.075, f"{r.label}  {r.slope:+.2f} per {TIME_UNIT:.0f} s  {p_text(r.p)}", transform=ax.transAxes, ha="left", va="top", fontsize=size, color=colour[r.who],
-                bbox={"facecolor": "white", "alpha": 0.75, "edgecolor": "none", "pad": 0.8}, zorder=7)
+    for r in table.itertuples():
+        plots.sns.regplot(data=frame[frame["who"] == r.who], x=x, y=y, scatter=False, ci=95, seed=0, color=colour[r.who], line_kws={"lw": lw}, truncate=True, ax=ax, label=f"{r.label} {r.slope:+.2f}  {p_text(r.p)}")
+    if legend and len(table):
+        leg = ax.legend(loc="best", fontsize=size, frameon=True, framealpha=0.8, edgecolor="none", handlelength=1.2, handletextpad=0.4, labelspacing=0.2, borderpad=0.3)
+        for text, w in zip(leg.get_texts(), table["who"]):
+            text.set_color(colour[w])
     ax.set_xlabel("")
     ax.set_ylabel("")
     return table

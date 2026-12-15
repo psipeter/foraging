@@ -55,13 +55,15 @@ def test_realized_values_are_the_mean_reward_of_the_fruits_taken_from_the_bush_m
     assert list(out["value"]) == [3.0, 1.0] and list(out["t"]) == [2.0, 5.0]                  # the harvest at 7 s has no fruit row
 
 
-def test_agent_means_use_the_own_world_and_the_first_bush_of_a_visit_when_asked(tmp_path):
+def test_agent_points_use_the_own_world_and_the_line_is_the_least_squares_one(tmp_path):
     path = tmp_path / "a.csv"
-    rows = [dict(who="nearest", same_world=1, unit="harvest", measure="value", session_index=0, slot=0, first_in_visit=f, value=v) for f, v in ((1, 4.0), (0, 2.0), (0, 0.0))]
-    rows.append(dict(who="nearest", same_world=0, unit="harvest", measure="value", session_index=0, slot=0, first_in_visit=1, value=99.0))
+    rows = [dict(who="mvt", same_world=1, unit="harvest", measure="value", run="s", slot=0, visit=v, t=t, first_in_visit=f, value=2.0 + 0.01 * t) for v, t, f in ((0, 10.0, 1), (0, 20.0, 0), (1, 30.0, 1), (1, 40.0, 0))]
+    rows.append(dict(who="mvt", same_world=0, unit="harvest", measure="value", run="s", slot=0, visit=0, t=50.0, first_in_visit=1, value=99.0))
     pd.DataFrame(rows).to_csv(path, index=False)
-    assert lfo.agent_means(path, "nearest") == {0: pytest.approx(2.0)} and lfo.agent_means(path, "nearest", first_only=True) == {0: pytest.approx(4.0)}
-    assert lfo.agent_means(tmp_path / "none.csv", "mvt") == {}
+    assert len(lfo.agent_points(path, "mvt")) == 4 and len(lfo.agent_points(path, "mvt", "first")) == 2 and len(lfo.agent_points(path, "mvt", "patch", min_bushes=1)) == 2 and len(lfo.agent_points(path, "mvt", "patch")) == 0
+    a0, b0 = lfo.agent_lines(lfo.agent_points(path, "mvt"))[0]
+    assert a0 == pytest.approx(2.0) and b0 == pytest.approx(0.01)
+    assert lfo.agent_lines(lfo.agent_points(path, "mvt", "first")) == {} and len(lfo.agent_points(tmp_path / "none.csv", "mvt")) == 0         # two points are no line
 
 
 def picks_frame():
@@ -83,13 +85,23 @@ def test_the_selection_sum_is_the_five_values_added_and_the_references_are_five_
 def test_both_figures_are_drawn_with_a_column_per_complexity():
     import matplotlib.pyplot as plt
     rng = np.random.default_rng(1)
-    hv = pd.DataFrame([dict(who=w, session_index=s, slot=s, t=float(t), value=float(rng.uniform(0, 6)), first=float(rng.random() < 0.3)) for w in IDS for s in range(2) for t in rng.uniform(0, 180, 30)])
-    refs = {k: {"nearest": {0: 1.8, 1: 2.0}, "mvt": {0: 4.0, 1: 4.2}} for k in ("all", "first", "top")}
+    hv = pd.DataFrame([dict(run="r" + w, who=w, session_index=s, slot=s, t=float(t), visit=i // 3, value=float(rng.uniform(0, 6)), first=float(i % 3 == 0)) for w in IDS for s in range(2) for i, t in enumerate(np.sort(rng.uniform(0, 180, 30)))])
+    refs = {k: {"nearest": {0: (1.8, 0.0), 1: (2.0, 0.001)}, "mvt": {0: (4.0, 0.0), 1: (4.2, -0.001)}} for k in ("all", "first", "top", "patch")}
     tops = hv[hv["first"] == 1].assign(value=lambda d: 4.5 + d["value"] / 10)
-    fig, fits = lfo.draw_figure(hv, tops, refs, IDS, {w: w for w in IDS}, "XXX", "paper")
+    fig, fits = lfo.draw_figure(hv, tops, refs, IDS, {w: w for w in IDS}, "XXX", "paper", rows=("all", "first", "top", "patch"))
     assert fig.axes[0].get_title() == "XXX complexity 1" and fig.axes[1].get_title() == "XXX complexity 2"
-    assert set(fits["row"]) == {"all", "first", "top"} and set(fits["session"]) == {1, 2}
+    assert set(fits["row"]) == {"all", "first", "top", "patch"} and set(fits["session"]) == {1, 2}
+    plt.close(fig)
+    fig, fits = lfo.draw_figure(hv, tops, refs, IDS, {w: w for w in IDS}, "XXX", "paper")                     # the default: the harvests and the patch visits
+    assert set(fits["row"]) == {"all", "patch"} and len(fig.axes) == 4
     plt.close(fig)
     fig, fits = lse.draw_figure(lse.set_sums(picks_frame()), IDS, {w: w for w in IDS}, "XXX", "paper")
     assert fig.axes[1].get_title() == "XXX complexity 2" and len(fits) == 10 and (fits["n"] == 4).all()
     plt.close(fig)
+
+
+def test_a_patch_visit_is_one_point_at_its_first_harvest_with_the_mean_or_median_of_its_bushes():
+    hv = pd.DataFrame([dict(run="r", who="a", session_index=0, slot=0, visit=v, t=t, value=x) for v, t, x in ((0, 3.0, 1.0), (0, 1.0, 2.0), (0, 2.0, 9.0), (1, 7.0, 4.0))])
+    m, d = lfo.patch_values(hv, min_bushes=1), lfo.patch_values(hv, "median", min_bushes=1)
+    assert list(m["t"]) == [1.0, 7.0] and list(m["n"]) == [3, 1] and list(m["value"]) == [4.0, 4.0] and list(d["value"]) == [2.0, 4.0]
+    assert list(lfo.patch_values(hv)["n"]) == [3]                                   # by default a visit of fewer than three bushes (the session's end cut it) is left out
