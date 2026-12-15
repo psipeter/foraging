@@ -28,6 +28,8 @@ Selection sets (unit `set`: one row per set; `t` is when the break started: the 
     pick_w_shape, pick_w_color     correlation of "picked" with the bush's shape and colour in the set (the direction people chose); value_w_*: the same for the true value; feature_align: their cosine.
     rule_best_overlap      the best overlap (0 to n_picked) of the picks with the top bushes of a one-feature rule (shape up, shape down, colour up, colour down), the rule in `note`.
     pick_centre_dist       distance between the picks' centre and the true top k's centre in (shape, colour).
+Rank sets (unit `set`, a set of four bushes ranked best to worst; `rank_set_measures`, docs/RANK_PROBES_PLAN.md): one row per measure of the probe, value = the share of the measure's designed contrasts ranked correctly (both bushes ranked, the better first), `note` the probe's kind
+    rank_peak_order (which high region is better), rank_decoy (the additive learner's peak ranked below the better region), rank_gradient (the order along a transect), rank_interaction (the truth against the additive belief in a rectangle), rank_anchor (a peak set's pairs with its low reference).
 Agents: `nearest` (takes the nearest bush, no value) and `mvt` give foraging rows; `learner` gives both: its critic ranks the set at each break time (selection picks the k highest predictions, random among ties); `nearest`
 picks at random. Selection pools exist only for a session's own world.
 """
@@ -224,7 +226,7 @@ def human_rows(exclude=("petertest",), only=None, log=print):
     picks = h.picks()
     fruits = h.fruits
     rows = []
-    for s in h.sessions[(h.sessions["practice"] == 0) & (h.sessions["experiment"] != "TUT")].itertuples():
+    for s in h.sessions[(h.sessions["practice"] == 0) & (h.sessions["completed"] == 1) & (h.sessions["experiment"] != "TUT")].itertuples():
         who = people.loc[s.run_id, "participant"]
         if only and who not in only:
             continue
@@ -253,12 +255,45 @@ def human_rows(exclude=("petertest",), only=None, log=print):
         p = picks[(picks["run_id"] == s.run_id) & (picks["session_index"] == s.session_index)]
         for (seq, set_index), g in p.groupby(["seq", "set_index"]):
             g = g.sort_values("slot")
+            if len(g) == 2:
+                continue                                       # a choice (the pair picker: two bushes, one pick), not a top-k set: it has its own measures
+            if len(g) == 4:                                    # a rank set (docs/RANK_PROBES_PLAN.md): the landmark measures of its probe's designed contrasts
+                per_break = int((cfg.get("selectionSets") if isinstance(cfg, dict) else None) or 1)
+                t = float(breaks[int(set_index) // per_break]) if int(set_index) // per_break < len(breaks) else float("nan")
+                rows += [{**base, "unit": "set", "unit_index": int(set_index), "t": t, "note": note, "measure": name, "value": x} for name, x, note in rank_set_measures(g, rank_pool_sets(s.experiment, row["world_file"]).get(int(set_index)))]
+                continue
             ranked = g[g["rank"].notna()].sort_values("rank")
             idx = [int(np.flatnonzero(g["bush_id"].to_numpy() == b)[0]) for b in ranked["bush_id"]]
             m, note = set_rows(g["value"], g["shape"], g["color"], idx, k=int((cfg.get("selectionPicks") if isinstance(cfg, dict) else None) or K_PICKS))
-            t = float(breaks[int(set_index)]) if int(set_index) < len(breaks) else float("nan")
+            per_break = int((cfg.get("selectionSets") if isinstance(cfg, dict) else None) or 1)          # the sets of a break come one after another (17 in the CX2 battery: a grid and 16 choices)
+            t = float(breaks[int(set_index) // per_break]) if int(set_index) // per_break < len(breaks) else float("nan")
             rows += [{**base, "unit": "set", "unit_index": int(set_index), "t": t, "note": note, "measure": name, "value": x} for name, x in m.items()]
     return finish(rows)
+
+
+def rank_pool_sets(experiment, world_file):
+    """{pool set index: the pool's set} of the session's current pool file (`<world file stem>.ranking.json` beside the world file); {} when there is none."""
+    path = ROOT / "Assets" / "StreamingAssets" / "Experiments" / experiment / (Path(world_file).stem + ".ranking.json")
+    if not path.exists():
+        return {}
+    return {int(x["index"]): x for x in json.loads(path.read_text())["sets"] if x.get("kind") == "rank"}
+
+
+def rank_set_measures(g, pool_set):
+    """[(measure, share of that measure's designed contrasts ranked correctly, probe kind)] of one rank set: `g` its logged rows (a bush per row: `slot`, `rank`; unranked is NaN) and `pool_set` the pool's set with the probe's contrasts
+    (`rank.contrasts`: the better and worse bush by pool id, and the measure: anchor, peak order, decoy, gradient, interaction; scripts/cx2_rank_items.py `tagged_pairs`). A contrast is correct when both bushes were ranked and the better one first (the payout rule);
+    a set with no pool set or no contrasts gives nothing."""
+    if not pool_set or "rank" not in pool_set:
+        return []
+    slot_of = {int(b["id"]): int(b["slot"]) for b in pool_set["bushes"]}
+    rank = {int(r["slot"]): r["rank"] for _, r in g.iterrows()}
+    tally = {}
+    for c in pool_set["rank"]["contrasts"]:
+        better, worse = rank.get(slot_of[int(c["better"])]), rank.get(slot_of[int(c["worse"])])
+        ok = better is not None and worse is not None and not np.isnan(better) and not np.isnan(worse) and better < worse
+        tally.setdefault(c["measure"], []).append(float(ok))
+    kind = pool_set["rank"]["probeKind"]
+    return [("rank_" + m.replace(" ", "_"), float(np.mean(v)), kind) for m, v in tally.items()]
 
 
 def finish(rows):
@@ -352,14 +387,16 @@ def run_agent(name, w, rng_seed, pool=None, times=None, k=K_PICKS):
     return bushes, times, picks
 
 
-def agent_rows(codes, n_worlds=10, reps=5, agents=("nearest", "learner", "mvt"), log=print):
+def agent_rows(codes, n_worlds=10, reps=5, agents=("nearest", "learner", "mvt"), log=print, mirrors=False):
     import agent_benchmark as ab
     import value_maps
     import world
     rows = []
     for code in codes:
-        for _c, name, session, duration, cell, _n, _cin in ab.jobs_of(code, n_worlds):
-            vm = value_maps.ValueMap.from_dict(cell["map"])
+        jobs = [(name, vm, job) for job in ab.jobs_of(code, n_worlds) for name, vm in [(job[1], value_maps.ValueMap.from_dict(job[4]["map"]))]]
+        if mirrors:          # the transposed copy of each session (`<code>_M<n>`: the same world seed and layout, the value map mirrored), which the participants play too
+            jobs += [(name.replace("_S", "_M"), vm.mirror(), job) for name, vm, job in list(jobs)]
+        for name, vm, (_c, _name, session, duration, cell, _n, _cin) in jobs:
             params = world.load_session(session, session_duration=float(duration), **cell["settings"], **vm.compile())
             own = int(cell["world_seed"])
             schedule = [float(t) for t in (getattr(params, "selection_times", None) or [])]          # the session's own break times
@@ -372,7 +409,7 @@ def agent_rows(codes, n_worlds=10, reps=5, agents=("nearest", "learner", "mvt"),
                 for a in agents:
                     for rep in range(reps if (seed == own and pool and a != "mvt") else 1):
                         bushes, times, picks = run_agent(a, w, [seed, rep], pool if seed == own else None, schedule, k)
-                        base = {"source": "agent", "who": a, "run": f"seed{seed}.{rep}", "code": code, "name": name, "session_index": int(name.rsplit("_S", 1)[1]) - 1, "slot": slot_of(name), "world_seed": seed, "same_world": float(seed == own), "duration": lay.duration}
+                        base = {"source": "agent", "who": a, "run": f"seed{seed}.{rep}", "code": code, "name": name, "session_index": int(name[-1]) - 1, "slot": slot_of(name), "world_seed": seed, "same_world": float(seed == own), "duration": lay.duration}
                         harvest, enc = foraging_rows(lay, bushes, times)
                         rows += [{**base, **r} for r in harvest + enc]
                         for i, idx in picks.items():
@@ -451,6 +488,7 @@ def main():
     a.add_argument("--worlds", type=int, default=10)
     a.add_argument("--reps", type=int, default=5, help="episodes of an agent on a session's own world, for the selection sets")
     a.add_argument("--agents", nargs="+", default=["nearest", "learner", "mvt"], help="nearest, learner, mvt, gp_add, gp2d, delta2d")
+    a.add_argument("--mirrors", action="store_true", help="also run each session's transposed copy (`<code>_M<n>`), as the participants play both (2026-12-09)")
     a.add_argument("--out", default=str(OUT / "agents.csv"))
     r = sub.add_parser("report")
     r.add_argument("files", nargs="+")
@@ -458,7 +496,7 @@ def main():
     r.add_argument("--who", nargs="*", default=None)
     args = ap.parse_args()
     if args.command in ("humans", "agents"):
-        df = human_rows(args.exclude, args.only) if args.command == "humans" else agent_rows(args.codes, args.worlds, args.reps, tuple(args.agents))
+        df = human_rows(args.exclude, args.only) if args.command == "humans" else agent_rows(args.codes, args.worlds, args.reps, tuple(args.agents), mirrors=args.mirrors)
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
         df.to_csv(args.out, index=False)
         print(f"{len(df)} rows -> {args.out}")

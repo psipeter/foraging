@@ -75,3 +75,15 @@ def test_auc_is_one_half_when_value_does_not_decide_and_none_without_both_kinds(
     assert lm.auc([1, 2, 3, 4], [True, False, False, True]) == pytest.approx(0.5)
     assert lm.auc([5, 6, 1, 2], [True, True, False, False]) == 1.0
     assert lm.auc([1, 2], [True, True]) is None
+
+
+def test_a_rank_sets_measures_are_the_share_of_each_designed_contrast_ranked_correctly():
+    import pandas as pd
+    pool_set = {"kind": "rank", "bushes": [{"id": 10 + i, "slot": i} for i in range(4)],
+                "rank": {"probeKind": "peaks", "contrasts": [{"better": 10, "worse": 11, "measure": "peak order"}, {"better": 12, "worse": 13, "measure": "peak order"}, {"better": 10, "worse": 13, "measure": "decoy"}]}}
+    g = pd.DataFrame({"slot": [0, 1, 2, 3], "rank": [1.0, 2.0, 4.0, 3.0]})                                          # the second contrast of "peak order" is reversed
+    out = {m: x for m, x, _ in lm.rank_set_measures(g, pool_set)}
+    assert out == {"rank_peak_order": 0.5, "rank_decoy": 1.0}
+    g["rank"] = [1.0, np.nan, np.nan, np.nan]                                                                       # unranked bushes are never correct
+    assert {m: x for m, x, _ in lm.rank_set_measures(g, pool_set)} == {"rank_peak_order": 0.0, "rank_decoy": 0.0}
+    assert lm.rank_set_measures(g, None) == []
