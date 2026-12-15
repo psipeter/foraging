@@ -7,7 +7,7 @@
 ## 1. Maps
 
 `scripts/cx2_maps.py`: `easy`, `medium`, `hard`, each a function of (shape s, colour c) on the unit plane, scaled 0 to 1 over the whole 101 x 101 grid (evaluate it on `value_composition.S`, `C`, never on scattered points). ANOVA across the map (w_shape / w_color / w_conjunction): easy 0.80 / 0.20 / 0.00, medium 0.35 / 0.35 / 0.29, hard 0.04 / 0.04 / 0.92. A bush is a point (s, c); items are points or sets of points.
-Best bushes: easy (0.30, 0.70) and hard (0.20, 0.80), unique. Medium's arms are equal and its hole is at their crossing, so its best bush is **four-way tied**, one on each side of the hole: (0.04, 0.70), (0.30, 0.44), (0.30, 0.96), (0.56, 0.70), two of them within 0.04 of an edge (accepted by the PI: the goal is a region, not a bush). The grid window of the medium battery (0.25 to 0.75) holds two of the four.
+Best bushes: easy (0.30, 0.70) and hard (0.20, 0.80), unique. Medium's arms are equal and its hole is at their crossing, so its best bush is **four-way tied**, one on each side of the hole: (0.04, 0.70), (0.30, 0.44), (0.30, 0.96), (0.56, 0.70), two of them within 0.04 of an edge (accepted by the PI: the goal is a region, not a bush). The grid window (0.05 to 0.95 for every map since 2026-12-14; it was 0.25 to 0.75 on medium, which held two of the four) reaches all four arms.
 
 ## 2. The goals and what each can be asked of each map
 
@@ -79,22 +79,28 @@ Columns of the table (`cx2_sensitivity.py`): **acc** (the share assigned to the 
 
 ## 10. The battery (draft, 2026-12-10)
 
+> **Superseded in the game (PI, 2026-12-15):** the 16 binary pairs below are replaced by six rank-4 sets per test (`docs/RANK_PROBES_PLAN.md`); the harness here and `cx2_items.py` keep the pairs for comparison (`cx2_rank_power.py`, `cx2_rank_validate.py` compare the two formats).
+
 Morph and estimate are dropped from the battery: morph's gain from repeats is an artefact of independent noise on an identical question and it never beat top-k or binary; estimate needs about 32 items and, with the slider's noise, leads only hard conjunction (median design 0.86 against at most 0.74 at noise 0.25; best 0.97 against 0.95) and ties the other goals, at a cost in UI and items that the pair test does not have. Their code and tests stay.
-Every occasion of every session has the same size: a **9 x 9 top-k with k = 8** and **16 binary pairs** (24 responses). The pairs differ by map and are new every occasion; the grid window differs by map and shifts 0.025 per occasion (`cx2_items.py`; `figures/value_maps/cx2_items.json`; medium and hard are symmetric under (s, c) to (1 − c, 1 − s), so their five grids hold three distinct sets of values).
+Every occasion of every session has the same size: a **9 x 9 top-k with k = 8** and **16 binary pairs** (24 responses). The pairs differ by map and are new every occasion; the grid window is the same for every map (0.05 to 0.95; PI, 2026-12-14, so the top-k test is standardized: medium had 0.25 to 0.75, which put the grid mean at 0.71 of the peak and made the score hard to compare) and shifts 0.025 per occasion (`cx2_items.py`; `figures/value_maps/cx2_items.json`; medium and hard are symmetric under (s, c) to (1 − c, 1 − s), so their five grids hold three distinct sets of values).
 
 | Map | Top-k window | 16 binary pairs |
 |---|---|---|
 | easy | 0.05 to 0.95 | 16 weight trade-offs |
-| medium | 0.25 to 0.75 | 8 weight trade-offs + 4 quartets (8 pairs) |
+| medium | 0.05 to 0.95 | 8 weight trade-offs + 4 quartets (8 pairs) |
 | hard | 0.05 to 0.95 | 8 quartets (16 pairs) |
 
 Scored by `cx2_sensitivity.py battery --reps 100` (the shipped sets at the smallest error of each goal; accuracy at noise 0.25 / 0.5 SD; mean over the five occasions; written to `figures/value_maps/cx2_battery.csv`; in brackets the truth class alone, the hardest to name):
 
+*Stale (2026-12-14): these scores were computed for the old maps (plus + hole, two bumps) and medium's old window (0.25 to 0.75). The picked diagonal maps (`docs/DECISIONS.md`, "The picked CX2 maps") and the shared window 0.05 to 0.95 have not been rescored with `cx2_sensitivity.py battery`; the studies of `docs/CX2_IDENTIFIABILITY_PLAN.md` section 10 are their record.*
+
 | Map | Region (d = 0.1; chance 0.11) | Weights (1.25), one occasion | Weights, pooled over 5 | Conjunction (λ = 0.25) |
 |---|---|---|---|---|
-| easy | 0.93 (0.92) / 0.75 (0.68) | 0.68 (0.55) / 0.57 (0.36) | 0.85 (0.74) / 0.73 (0.62) | null: 0.35 / 0.35 |
-| medium | 0.98 (0.99) / 0.87 (0.92) | 0.75 (0.62) / 0.60 (0.45) | 0.94 (0.87) / 0.78 (0.66) | 0.96 (1.00) / 0.89 (1.00) |
+| easy | 0.93 (0.92) / 0.75 (0.68) | 0.71 (0.53) / 0.60 (0.38) | 0.93 (0.86) / 0.76 (0.58) | null: 0.35 / 0.35 |
+| medium | 0.98 (0.99) / 0.87 (0.92) | 0.76 (0.63) / 0.61 (0.45) | 0.95 (0.91) / 0.84 (0.79) | 0.96 (1.00) / 0.89 (1.00) |
 | hard | 0.99 (0.99) / 0.92 (0.94) | none | none | 0.92 (0.95) / 0.87 (0.89) |
+
+A weight trade-off pair must split the shape-heavy and colour-heavy beliefs (k = 1.5) by at least 0.4 map SD in their predicted value difference (d' >= 1 at noise 0.25; `cx2_tools.MIN_WEIGHT_SPLIT`; PI, 2026-12-10); this replaced a floor of 0.05 SD on each feature's contribution, which let through pairs the two beliefs barely disagreed about.
 
 Weights are a session-level measure: the pooled rows use the binary pairs of the five occasions together and assume the same belief on all of them.
 
